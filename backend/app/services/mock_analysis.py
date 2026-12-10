@@ -268,9 +268,15 @@ def _build_missing_information(
             ),
             MissingInformation(
                 id="miss-tmp",
-                missing_decision="Design references",
-                why_it_matters="Reference examples align visual expectations before design work begins.",
-                suggested_clarification="Can you share 2-3 reference sites or products whose style fits your expectations?",
+                missing_decision="Design references and UX expectations",
+                why_it_matters=(
+                    "Reference examples and UX expectations align visual style, layout "
+                    "structure, and user interaction flows before design work begins."
+                ),
+                suggested_clarification=(
+                    "Can you share 2-3 reference websites or products you like, along with "
+                    "any layout, navigation, or user experience expectations?"
+                ),
             ),
         ]
     )
@@ -304,10 +310,23 @@ def _build_missing_information(
         )
     )
 
-    for index, item in enumerate(missing, start=1):
-        item.id = f"miss-{index}"
+    # Guard against accidental duplicate or overlapping missing-information categories
+    deduped: list[MissingInformation] = []
+    seen_keys: set[str] = set()
+    for item in missing:
+        normalized = " ".join(item.missing_decision.lower().split())
+        semantic_key = (
+            "design-references-ux"
+            if "design reference" in normalized or "ux expectation" in normalized
+            else normalized
+        )
+        if semantic_key in seen_keys:
+            continue
+        seen_keys.add(semantic_key)
+        item.id = f"miss-{len(deduped) + 1}"
+        deduped.append(item)
 
-    return missing
+    return deduped
 
 
 def _build_project_brief(

@@ -63,7 +63,7 @@ def test_analyze_canonical_website_request():
         "Number of pages",
         "Exact deadline",
         "Content provider",
-        "Design references",
+        "Design references and UX expectations",
         "Contact form fields",
         "Acceptance criteria",
     ]:
@@ -233,3 +233,47 @@ def test_analyze_does_not_fabricate_confirmed_quotes():
     brief = data["project_brief"]
     for field_value in brief.values():
         assert field_value == "To be confirmed"
+
+
+def test_regression_no_duplicate_design_reference_missing_items():
+    """Ensure Design references and UX expectations are merged into one distinct item."""
+    request_text = (
+        "Build a modern website quickly with an attractive design, homepage, "
+        "menu page, online table booking, mobile compatibility and contact form."
+    )
+    response = _request("POST", "/api/analyze", json={"request_text": request_text})
+    assert response.status_code == 200
+    data = response.json()
+
+    missing = data["missing_information"]
+    decisions = [item["missing_decision"] for item in missing]
+    ids = [item["id"] for item in missing]
+
+    # Exactly one merged item covering design references and UX expectations
+    design_items = [
+        item
+        for item in missing
+        if "design reference" in item["missing_decision"].lower()
+        or "ux" in item["missing_decision"].lower()
+    ]
+    assert len(design_items) == 1
+    assert design_items[0]["missing_decision"] == "Design references and UX expectations"
+    assert "ux" in design_items[0]["why_it_matters"].lower()
+    assert "reference" in design_items[0]["suggested_clarification"].lower()
+    assert "Design references" not in decisions
+
+    # All other distinct missing-information categories remain present
+    for expected_category in (
+        "Number of pages",
+        "Exact deadline",
+        "Budget and constraints",
+        "Content provider",
+        "Contact form fields",
+        "Booking workflow and rules",
+        "Acceptance criteria",
+    ):
+        assert expected_category in decisions
+
+    # Unique sequential IDs and no duplicate category names
+    assert ids == [f"miss-{i}" for i in range(1, len(missing) + 1)]
+    assert len(set(decisions)) == len(decisions)
