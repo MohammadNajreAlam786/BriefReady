@@ -30,179 +30,145 @@ def _find_exact_quote(text: str, patterns: list[str]) -> str | None:
     return None
 
 
-def _build_canonical_website_mock(request_text: str) -> AnalyzeResponse:
-    """Build the Stage 1 reference mock output for the canonical website request."""
-    website_quote = _find_exact_quote(
-        request_text,
-        [r"build a modern website", r"website", r"web\s*site"],
-    ) or request_text
-    contact_quote = _find_exact_quote(request_text, [r"contact form"]) or "contact form"
-    modern_quote = _find_exact_quote(request_text, [r"modern"]) or "modern"
-    attractive_quote = (
-        _find_exact_quote(request_text, [r"attractive design", r"attractive"])
-        or "attractive design"
-    )
-    quickly_quote = _find_exact_quote(request_text, [r"quickly"]) or "quickly"
-
-    return AnalyzeResponse(
-        original_request=request_text,
-        analysis_mode="mock_stage_1",
-        is_mock=True,
-        confirmed_requirements=[
-            ConfirmedRequirement(
-                id="conf-1",
-                title="Website development",
-                explanation="The client explicitly asked to build a website.",
-                original_quote=website_quote,
-                evidence_indicator="Exact phrase matched in request",
-            ),
-            ConfirmedRequirement(
-                id="conf-2",
-                title="Contact form",
-                explanation="A contact form is explicitly requested as a functional feature.",
-                original_quote=contact_quote,
-                evidence_indicator="Exact phrase matched in request",
-            ),
+CONFIRMED_RULES: list[tuple[str, list[str], str]] = [
+    (
+        "Website development",
+        [r"\bwebsites?\b", r"\bweb\s*sites?\b", r"\blanding\s+pages?\b", r"\bweb\s*apps?\b"],
+        "The request explicitly mentions building a website.",
+    ),
+    (
+        "Mobile application",
+        [r"\bmobile\s*apps?\b", r"\bmobile\s+applications?\b", r"\bios\s+app\b", r"\bandroid\s+app\b"],
+        "The request explicitly targets a mobile application.",
+    ),
+    (
+        "Homepage",
+        [r"\bhome\s*page\b", r"\bhomepage\b"],
+        "A homepage is explicitly requested in the project scope.",
+    ),
+    (
+        "Menu page",
+        [r"\bmenu\s*page\b", r"\b(?<!navigation\s)(?<!dropdown\s)menus?\b"],
+        "A menu page or menu section is explicitly requested.",
+    ),
+    (
+        "Online table booking",
+        [
+            r"\bonline\s+table\s+booking\b",
+            r"\btable\s+booking\b",
+            r"\btable\s+reservations?\b",
+            r"\bonline\s+booking\b",
+            r"\bclass\s+booking\b",
+            r"\bbooking\s+system\b",
+            r"\breservations?\b",
         ],
-        unclear_requirements=[
-            UnclearRequirement(
-                id="unc-1",
-                requirement="Modern design",
-                original_wording=modern_quote,
-                why_clarification_needed=(
-                    "'Modern' is subjective and could imply minimalist layout, animations, "
-                    "dark mode, or specific UI patterns. Visual references are needed."
-                ),
-            ),
-            UnclearRequirement(
-                id="unc-2",
-                requirement="Attractive design",
-                original_wording=attractive_quote,
-                why_clarification_needed=(
-                    "Aesthetic expectations vary widely by brand and audience. Brand colors, "
-                    "typography, and style direction must be defined."
-                ),
-            ),
-            UnclearRequirement(
-                id="unc-3",
-                requirement="Fast delivery ('quickly')",
-                original_wording=quickly_quote,
-                why_clarification_needed=(
-                    "'Quickly' does not specify a target launch date, milestone schedule, "
-                    "or whether a phased release is acceptable."
-                ),
-            ),
+        "Online booking or reservation functionality is explicitly requested.",
+    ),
+    (
+        "Mobile compatibility",
+        [
+            r"\bmobile\s+compatib(?:ility|le)\b",
+            r"\bmobile[- ]friendly\b",
+            r"\bresponsive(?:\s+design)?\b",
         ],
-        missing_information=[
-            MissingInformation(
-                id="miss-1",
-                missing_decision="Number of pages",
-                why_it_matters="Page count directly determines design, content, and development effort.",
-                suggested_clarification="Which specific pages are needed (e.g., Home, About, Services, Contact)?",
-            ),
-            MissingInformation(
-                id="miss-2",
-                missing_decision="Exact deadline",
-                why_it_matters="A concrete target date is required to plan sprints and confirm feasibility.",
-                suggested_clarification="What is your target launch date or hard deadline?",
-            ),
-            MissingInformation(
-                id="miss-3",
-                missing_decision="Content provider",
-                why_it_matters="Knowing who supplies copy, images, and branding prevents project bottlenecks.",
-                suggested_clarification="Will you provide all text, logos, and images, or is copywriting needed?",
-            ),
-            MissingInformation(
-                id="miss-4",
-                missing_decision="Design references",
-                why_it_matters="Reference websites align visual expectations before design work begins.",
-                suggested_clarification="Can you share 2-3 example websites whose style you like?",
-            ),
-            MissingInformation(
-                id="miss-5",
-                missing_decision="Contact form fields",
-                why_it_matters="Form inputs, validation, spam protection, and email routing affect backend scope.",
-                suggested_clarification="What fields should the contact form collect, and where should submissions go?",
-            ),
-            MissingInformation(
-                id="miss-6",
-                missing_decision="Acceptance criteria",
-                why_it_matters="Clear completion criteria prevent scope creep and ambiguity at handoff.",
-                suggested_clarification="What must be verified for you to consider the website complete?",
-            ),
-        ],
-        project_brief=ProjectBrief(
-            project_overview="Development of a custom website featuring a contact form.",
-            project_objectives="Deliver a functional website with a working contact form aligned with the client's brand goals (exact objectives to be confirmed).",
-            scope_of_work="Website design and frontend/backend implementation for the confirmed contact form. Page count and additional sections remain to be confirmed.",
-            deliverables="Responsive website codebase and working contact form integration.",
-            features="1. Custom website layout (style to be confirmed)\n2. Contact form (fields and submission routing to be confirmed)",
-            constraints=TBC,
-            timeline=TBC,
-            responsibilities=TBC,
-            acceptance_criteria=TBC,
-        ),
-        deliverables_checklist=[
-            ChecklistItem(id="chk-1", text="Confirm total number of pages and site map", completed=False),
-            ChecklistItem(id="chk-2", text="Collect 2-3 design reference links and brand assets", completed=False),
-            ChecklistItem(id="chk-3", text="Define exact contact form fields and notification email", completed=False),
-            ChecklistItem(id="chk-4", text="Agree on target launch date and review milestones", completed=False),
-            ChecklistItem(id="chk-5", text="Confirm content ownership and acceptance criteria", completed=False),
-        ],
-        client_questions=[
-            ClientQuestion(
-                id="q-1",
-                question="What is your target launch date or exact deadline?",
-                priority="High",
-            ),
-            ClientQuestion(
-                id="q-2",
-                question="How many pages do you need on the website, and what are their titles (e.g., Home, About, Services, Contact)?",
-                priority="High",
-            ),
-            ClientQuestion(
-                id="q-3",
-                question="What specific fields should the contact form include, and which email address should receive submissions?",
-                priority="High",
-            ),
-            ClientQuestion(
-                id="q-4",
-                question="Who will provide the website text, logo, and images?",
-                priority="Medium",
-            ),
-            ClientQuestion(
-                id="q-5",
-                question="Could you share 2-3 websites with a modern, attractive design that match your expectations?",
-                priority="Medium",
-            ),
-            ClientQuestion(
-                id="q-6",
-                question="What are your criteria for considering the website finished and ready to launch?",
-                priority="Low",
-            ),
-        ],
-    )
+        "Mobile compatibility or responsive behavior is explicitly requested.",
+    ),
+    (
+        "Contact form",
+        [r"\bcontact\s*forms?\b", r"\binquiry\s*forms?\b"],
+        "A contact or inquiry form is explicitly requested.",
+    ),
+    (
+        "E-commerce storefront",
+        [r"\be-?commerce\b", r"\bonline\s*stores?\b", r"\bshopping\s*carts?\b"],
+        "The request explicitly calls for e-commerce or online store functionality.",
+    ),
+    (
+        "Product catalog",
+        [r"\bproduct\s*catalogs?\b"],
+        "A product catalog is explicitly requested.",
+    ),
+    (
+        "Payment integration",
+        [r"\bpayments?\s*integration\b", r"\bpayment\s*gateways?\b", r"\bcheckout\b", r"\bstripe\b", r"\bpaypal\b"],
+        "Payment processing or checkout capability is explicitly requested.",
+    ),
+    (
+        "User authentication",
+        [r"\buser\s+login\b", r"\blogin\b", r"\bsign\s*up\b", r"\bauthentication\b", r"\buser\s*accounts?\b"],
+        "User account or authentication capability is explicitly requested.",
+    ),
+    (
+        "Admin dashboard",
+        [r"\badmin\s*dashboards?\b", r"\badmin\s*panels?\b", r"\bdashboards?\b", r"\bcms\b"],
+        "An admin panel or dashboard is explicitly mentioned.",
+    ),
+    (
+        "Push notifications",
+        [r"\bpush\s+notifications?\b", r"\bnotifications?\b", r"\bpush\s*alerts?\b"],
+        "Notification functionality is explicitly referenced.",
+    ),
+    (
+        "About page",
+        [r"\babout(?:\s+us)?\s*page\b"],
+        "An About page is explicitly requested.",
+    ),
+    (
+        "Services page",
+        [r"\bservices?\s*page\b"],
+        "A Services page is explicitly requested.",
+    ),
+    (
+        "Blog section",
+        [r"\bblog(?:\s+section|\s+page)?\b"],
+        "A blog section or page is explicitly requested.",
+    ),
+    (
+        "Gallery",
+        [r"\b(?:photo|image)\s+gallery\b", r"\bgallery\s*page\b", r"\bgallery\b"],
+        "A visual gallery is explicitly requested.",
+    ),
+]
 
 
-def _build_grounded_mock(request_text: str) -> AnalyzeResponse:
-    """Build a deterministic Stage 1 mock response grounded strictly in `request_text`."""
+UNCLEAR_RULES: list[tuple[str, list[str], str]] = [
+    (
+        "Modern design",
+        [r"\bmodern\b"],
+        "'Modern' is subjective and could imply minimalist layout, animations, or specific UI patterns. Visual references are needed.",
+    ),
+    (
+        "Attractive design",
+        [r"\battractive(?:\s+design)?\b"],
+        "Aesthetic expectations are subjective and require concrete visual examples and style direction.",
+    ),
+    (
+        "Subjective visual quality",
+        [r"\bclean\b", r"\bnice\b", r"\bsleek\b", r"\bprofessional\b"],
+        "Subjective visual adjectives must be translated into concrete layout and style expectations.",
+    ),
+    (
+        "Unclear delivery timeline",
+        [r"\bquickly\b", r"\bfast\b", r"\basap\b", r"\bsoon\b", r"\burgent\b"],
+        "Relative urgency does not specify a target launch date, milestone schedule, or delivery deadline.",
+    ),
+    (
+        "Unspecified usability expectations",
+        [r"\buser-friendly\b", r"\bsimple\b", r"\beasy\s*to\s*use\b", r"\bintuitive\b"],
+        "Usability expectations require concrete user flows, accessibility targets, and UX criteria.",
+    ),
+    (
+        "Unspecified scale or performance",
+        [r"\bscalable\b", r"\bsecure\b", r"\bhigh\s*performance\b"],
+        "Expected traffic volume, security requirements, and performance benchmarks are not quantified.",
+    ),
+]
+
+
+def _extract_confirmed_requirements(request_text: str) -> list[ConfirmedRequirement]:
+    """Extract all explicitly stated requirements with verbatim quotes."""
     confirmed: list[ConfirmedRequirement] = []
-    unclear: list[UnclearRequirement] = []
-    missing: list[MissingInformation] = []
-    features_lines: list[str] = []
-
-    confirmed_rules = [
-        ("Website development", [r"\bwebsites?\b", r"\bweb\s*sites?\b", r"\blanding pages?\b", r"\bweb\s*apps?\b"], "The request explicitly mentions building a web-based product."),
-        ("Mobile application", [r"\bmobile\s*apps?\b", r"\bmobile applications?\b", r"\bios\b", r"\bandroid\b"], "The request explicitly targets a mobile application."),
-        ("E-commerce storefront", [r"\be-?commerce\b", r"\bonline\s*stores?\b", r"\bshopping\s*carts?\b", r"\bproduct\s*catalogs?\b"], "The request explicitly calls for e-commerce or online store functionality."),
-        ("Payment integration", [r"\bpayments?\s*integration\b", r"\bpayment\s*gateways?\b", r"\bcheckout\b", r"\bstripe\b", r"\bpaypal\b"], "Payment processing or checkout capability is explicitly requested."),
-        ("Contact form", [r"\bcontact\s*forms?\b", r"\binquiry\s*forms?\b"], "A contact or inquiry form is explicitly stated."),
-        ("User authentication", [r"\blogin\b", r"\bsign\s*up\b", r"\bauthentication\b", r"\buser\s*accounts?\b"], "User account or authentication capability is explicitly requested."),
-        ("Admin dashboard", [r"\badmin\s*panels?\b", r"\bdashboards?\b", r"\bcms\b"], "An admin panel or dashboard is explicitly mentioned."),
-        ("Push notifications", [r"\bnotifications?\b", r"\bpush\s*alerts?\b"], "Notification functionality is explicitly referenced."),
-    ]
-
-    for idx, (title, patterns, explanation) in enumerate(confirmed_rules, start=1):
+    for title, patterns, explanation in CONFIRMED_RULES:
         quote = _find_exact_quote(request_text, patterns)
         if quote:
             confirmed.append(
@@ -214,18 +180,13 @@ def _build_grounded_mock(request_text: str) -> AnalyzeResponse:
                     evidence_indicator="Exact phrase matched in request",
                 )
             )
-            features_lines.append(f"- {title} (explicitly mentioned: \"{quote}\")")
+    return confirmed
 
-    unclear_rules = [
-        ("Subjective design quality ('modern')", [r"\bmodern\b"], "Style expectations vary; visual references and brand guidelines are needed."),
-        ("Subjective design quality ('attractive')", [r"\battractive(?:\s+design)?\b"], "Visual appeal is subjective and needs concrete design examples."),
-        ("Vague visual requirement ('clean' / 'nice' / 'sleek')", [r"\bclean\b", r"\bnice\b", r"\bsleek\b", r"\bprofessional\b"], "Design preferences must be translated into concrete layout and UI standards."),
-        ("Unbounded timeline ('quickly' / 'asap' / 'fast')", [r"\bquickly\b", r"\bfast\b", r"\basap\b", r"\bsoon\b", r"\burgent\b"], "Relative urgency does not establish an actionable delivery date or milestone plan."),
-        ("Unspecified usability ('user-friendly' / 'simple' / 'easy')", [r"\buser-friendly\b", r"\bsimple\b", r"\beasy\s*to\s*use\b", r"\bintuitive\b"], "Specific user flows, accessibility targets, and UX benchmarks need definition."),
-        ("Unspecified scale ('scalable' / 'secure')", [r"\bscalable\b", r"\bsecure\b", r"\bhigh\s*performance\b"], "Expected traffic volume, security compliance, and performance targets are not quantified."),
-    ]
 
-    for requirement, patterns, why_needed in unclear_rules:
+def _extract_unclear_requirements(request_text: str) -> list[UnclearRequirement]:
+    """Extract subjective, ambiguous, or unbounded terms with verbatim wording."""
+    unclear: list[UnclearRequirement] = []
+    for requirement, patterns, why_needed in UNCLEAR_RULES:
         wording = _find_exact_quote(request_text, patterns)
         if wording:
             unclear.append(
@@ -245,110 +206,278 @@ def _build_grounded_mock(request_text: str) -> AnalyzeResponse:
                 requirement="High-level scope definition",
                 original_wording=snippet,
                 why_clarification_needed=(
-                    "The request summarizes an overall goal without detailed functional "
+                    "The request outlines desired items without detailed functional "
                     "specifications, edge cases, or measurable constraints."
                 ),
             )
         )
+    return unclear
 
-    has_deadline = _find_exact_quote(
+
+def _build_missing_information(
+    request_text: str,
+    confirmed: list[ConfirmedRequirement],
+    explicit_deadline: str | None,
+    explicit_budget: str | None,
+) -> list[MissingInformation]:
+    """Identify essential missing decisions based on confirmed items and omissions."""
+    missing: list[MissingInformation] = []
+    confirmed_titles = {item.title for item in confirmed}
+
+    has_page_count = _find_exact_quote(
         request_text,
-        [r"\bby\s+\w+\s+\d{1,2}\b", r"\bdeadline\b", r"\bweeks?\b", r"\bmonths?\b", r"\bdays?\b", r"\bq[1-4]\b"],
+        [r"\b\d+\s+pages?\b", r"\bsingle[- ]page\b", r"\bone[- ]page\b"],
     )
-    has_budget = _find_exact_quote(request_text, [r"\$\d+", r"\bbudget\b", r"\bcost\b", r"\bprice\b"])
-
-    if not has_deadline:
+    if "Website development" in confirmed_titles and not has_page_count:
         missing.append(
             MissingInformation(
                 id=f"miss-{len(missing) + 1}",
-                missing_decision="Target deadline and milestones",
-                why_it_matters="Delivery schedule dictates team allocation, scope phasing, and feasibility.",
-                suggested_clarification="What is your target launch date or preferred milestone schedule?",
+                missing_decision="Number of pages",
+                why_it_matters="Total page count and complete site structure determine design, content, and build scope.",
+                suggested_clarification="Which complete set of pages is required beyond what was mentioned?",
             )
         )
 
-    if not has_budget:
+    if not explicit_deadline:
         missing.append(
             MissingInformation(
                 id=f"miss-{len(missing) + 1}",
-                missing_decision="Budget and technical constraints",
-                why_it_matters="Budget and platform constraints determine architecture, third-party services, and build approach.",
-                suggested_clarification="Do you have an allocated budget range or preferred technology/hosting stack?",
+                missing_decision="Exact deadline",
+                why_it_matters="A concrete target date is required to plan milestones and confirm feasibility.",
+                suggested_clarification="What is your target launch date or hard deadline?",
+            )
+        )
+
+    if not explicit_budget:
+        missing.append(
+            MissingInformation(
+                id=f"miss-{len(missing) + 1}",
+                missing_decision="Budget and constraints",
+                why_it_matters="Budget and operational constraints determine feasible scope and third-party service options.",
+                suggested_clarification="Do you have a target budget range or specific technical constraints?",
             )
         )
 
     missing.extend(
         [
             MissingInformation(
-                id=f"miss-{len(missing) + 1}",
-                missing_decision="Content, copy, and brand assets",
-                why_it_matters="Waiting on client copy, logos, or product data is a common cause of launch delays.",
-                suggested_clarification="Who will provide copywriting, branding, imagery, and initial data?",
+                id="miss-tmp",
+                missing_decision="Content provider",
+                why_it_matters="Knowing who supplies copy, images, and branding prevents project bottlenecks.",
+                suggested_clarification="Will you provide all text, logos, and images, or is content creation needed?",
             ),
             MissingInformation(
-                id=f"miss-{len(missing) + 1}",
-                missing_decision="Design references and UX expectations",
-                why_it_matters="Examples reduce design revisions and ensure visual alignment early.",
-                suggested_clarification="Are there 2-3 reference products or designs that reflect your preferred look and feel?",
-            ),
-            MissingInformation(
-                id=f"miss-{len(missing) + 1}",
-                missing_decision="Acceptance criteria",
-                why_it_matters="Clear sign-off requirements prevent scope disputes at project completion.",
-                suggested_clarification="What deliverables and checks must pass for final sign-off?",
+                id="miss-tmp",
+                missing_decision="Design references",
+                why_it_matters="Reference examples align visual expectations before design work begins.",
+                suggested_clarification="Can you share 2-3 reference sites or products whose style fits your expectations?",
             ),
         ]
     )
 
-    confirmed_summary = (
-        ", ".join(item.title for item in confirmed)
-        if confirmed
-        else "No explicit technical deliverables confirmed yet"
+    if "Contact form" in confirmed_titles:
+        missing.append(
+            MissingInformation(
+                id="miss-tmp",
+                missing_decision="Contact form fields",
+                why_it_matters="Form inputs, validation, spam protection, and submission destination define implementation scope.",
+                suggested_clarification="What fields should the contact form collect, and where should submissions be sent?",
+            )
+        )
+
+    if "Online table booking" in confirmed_titles:
+        missing.append(
+            MissingInformation(
+                id="miss-tmp",
+                missing_decision="Booking workflow and rules",
+                why_it_matters="Booking rules such as time slots, capacity limits, confirmations, and cancellations shape system logic.",
+                suggested_clarification="How should booking availability, party sizes, and confirmation notifications work?",
+            )
+        )
+
+    missing.append(
+        MissingInformation(
+            id="miss-tmp",
+            missing_decision="Acceptance criteria",
+            why_it_matters="Clear completion criteria prevent scope ambiguity at final handoff.",
+            suggested_clarification="What must be verified for you to consider the project complete?",
+        )
     )
 
-    overview = (
-        f"Project focused on: {confirmed_summary}."
-        if confirmed
-        else "Initial client inquiry received; core deliverables and technical scope require confirmation."
+    for index, item in enumerate(missing, start=1):
+        item.id = f"miss-{index}"
+
+    return missing
+
+
+def _build_project_brief(
+    confirmed: list[ConfirmedRequirement],
+    explicit_deadline: str | None,
+    explicit_budget: str | None,
+) -> ProjectBrief:
+    """Construct an editable brief strictly grounded in extracted request facts."""
+    if not confirmed:
+        return ProjectBrief(
+            project_overview=TBC,
+            project_objectives=TBC,
+            scope_of_work=TBC,
+            deliverables=TBC,
+            features=TBC,
+            constraints=f"Mentioned in request: \"{explicit_budget}\"" if explicit_budget else TBC,
+            timeline=f"Mentioned in request: \"{explicit_deadline}\"" if explicit_deadline else TBC,
+            responsibilities=TBC,
+            acceptance_criteria=TBC,
+        )
+
+    confirmed_titles = ", ".join(item.title for item in confirmed)
+    features_lines = "\n".join(
+        f"- {item.title} (\"{item.original_quote}\")" for item in confirmed
     )
 
-    features_text = "\n".join(features_lines) if features_lines else TBC
+    return ProjectBrief(
+        project_overview=f"Project request covering: {confirmed_titles}.",
+        project_objectives=TBC,
+        scope_of_work=(
+            f"Explicitly requested scope items: {confirmed_titles}. "
+            "Exact boundaries and unmentioned details remain to be confirmed."
+        ),
+        deliverables=f"{confirmed_titles} (exact deliverable format to be confirmed)",
+        features=features_lines,
+        constraints=f"Mentioned in request: \"{explicit_budget}\"" if explicit_budget else TBC,
+        timeline=f"Mentioned in request: \"{explicit_deadline}\"" if explicit_deadline else TBC,
+        responsibilities=TBC,
+        acceptance_criteria=TBC,
+    )
+
+
+def _build_checklist_and_questions(
+    confirmed: list[ConfirmedRequirement],
+) -> tuple[list[ChecklistItem], list[ClientQuestion]]:
+    """Generate readiness checklist items and prioritized clarification questions."""
+    confirmed_titles = {item.title for item in confirmed}
 
     checklist = [
-        ChecklistItem(id="chk-1", text="Confirm full scope and prioritized feature list with client", completed=False),
-        ChecklistItem(id="chk-2", text="Obtain target deadline, milestones, and budget constraints", completed=False),
-        ChecklistItem(id="chk-3", text="Gather brand assets, content ownership, and design references", completed=False),
-        ChecklistItem(id="chk-4", text="Define technical stack, integrations, and hosting responsibilities", completed=False),
-        ChecklistItem(id="chk-5", text="Document measurable acceptance criteria before build starts", completed=False),
+        ChecklistItem(id="chk-1", text="Confirm complete scope and final page/feature list", completed=False),
+        ChecklistItem(id="chk-2", text="Agree on target launch date and budget constraints", completed=False),
+        ChecklistItem(id="chk-3", text="Confirm content ownership and collect visual references", completed=False),
     ]
+
+    if "Contact form" in confirmed_titles:
+        checklist.append(
+            ChecklistItem(
+                id=f"chk-{len(checklist) + 1}",
+                text="Define contact form fields and submission routing",
+                completed=False,
+            )
+        )
+
+    if "Online table booking" in confirmed_titles:
+        checklist.append(
+            ChecklistItem(
+                id=f"chk-{len(checklist) + 1}",
+                text="Confirm online booking rules, availability slots, and notifications",
+                completed=False,
+            )
+        )
+
+    checklist.append(
+        ChecklistItem(
+            id=f"chk-{len(checklist) + 1}",
+            text="Document measurable acceptance criteria before build begins",
+            completed=False,
+        )
+    )
 
     questions = [
         ClientQuestion(
             id="q-1",
-            question="What is your exact target launch date, and are there any fixed external deadlines?",
+            question="What is your target launch date or exact deadline?",
             priority="High",
         ),
         ClientQuestion(
             id="q-2",
-            question="Which core features are must-haves for the initial release versus nice-to-haves?",
+            question="Are there any additional pages or features needed beyond those mentioned in your request?",
             priority="High",
         ),
-        ClientQuestion(
-            id="q-3",
-            question="What is your budget range and do you have required platforms, tools, or hosting preferences?",
-            priority="Medium",
-        ),
-        ClientQuestion(
-            id="q-4",
-            question="Who will provide the text content, branding assets, and 2-3 visual design references?",
-            priority="Medium",
-        ),
-        ClientQuestion(
-            id="q-5",
-            question="How will we verify completion and what are your acceptance criteria for launch sign-off?",
-            priority="Low",
-        ),
     ]
+
+    if "Contact form" in confirmed_titles:
+        questions.append(
+            ClientQuestion(
+                id=f"q-{len(questions) + 1}",
+                question="What specific fields should the contact form include, and where should submissions be delivered?",
+                priority="High",
+            )
+        )
+
+    if "Online table booking" in confirmed_titles:
+        questions.append(
+            ClientQuestion(
+                id=f"q-{len(questions) + 1}",
+                question="How should online table booking handle time slots, party sizes, capacity limits, and confirmations?",
+                priority="High",
+            )
+        )
+
+    questions.extend(
+        [
+            ClientQuestion(
+                id="q-tmp",
+                question="Who will provide the written content, imagery, and any existing branding assets?",
+                priority="Medium",
+            ),
+            ClientQuestion(
+                id="q-tmp",
+                question="Could you share 2-3 reference examples that reflect the style you have in mind?",
+                priority="Medium",
+            ),
+            ClientQuestion(
+                id="q-tmp",
+                question="What are your acceptance criteria for considering the project complete?",
+                priority="Low",
+            ),
+        ]
+    )
+
+    for index, item in enumerate(questions, start=1):
+        item.id = f"q-{index}"
+
+    return checklist, questions
+
+
+def generate_mock_analysis(request_text: str) -> AnalyzeResponse:
+    """Generate a deterministic Stage 1 mock analysis grounded strictly in `request_text`."""
+    confirmed = _extract_confirmed_requirements(request_text)
+    unclear = _extract_unclear_requirements(request_text)
+
+    explicit_deadline = _find_exact_quote(
+        request_text,
+        [
+            r"\b(?:by|before)\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}\b",
+            r"\bin\s+\d+\s+(?:days?|weeks?|months?)\b",
+            r"\bdeadline\s*(?:is|:)\s*[^.,;]+",
+        ],
+    )
+    explicit_budget = _find_exact_quote(
+        request_text,
+        [
+            r"\$\s?\d[\d,]*(?:\.\d{2})?",
+            r"\bbudget\s*(?:of|is|:)\s*[^.,;]+",
+        ],
+    )
+
+    missing = _build_missing_information(
+        request_text=request_text,
+        confirmed=confirmed,
+        explicit_deadline=explicit_deadline,
+        explicit_budget=explicit_budget,
+    )
+    brief = _build_project_brief(
+        confirmed=confirmed,
+        explicit_deadline=explicit_deadline,
+        explicit_budget=explicit_budget,
+    )
+    checklist, questions = _build_checklist_and_questions(confirmed)
 
     return AnalyzeResponse(
         original_request=request_text,
@@ -357,32 +486,7 @@ def _build_grounded_mock(request_text: str) -> AnalyzeResponse:
         confirmed_requirements=confirmed,
         unclear_requirements=unclear,
         missing_information=missing,
-        project_brief=ProjectBrief(
-            project_overview=overview,
-            project_objectives=TBC,
-            scope_of_work=f"Confirmed items: {confirmed_summary}. Detailed boundaries remain {TBC.lower()}.",
-            deliverables=confirmed_summary if confirmed else TBC,
-            features=features_text,
-            constraints=has_budget if has_budget else TBC,
-            timeline=has_deadline if has_deadline else TBC,
-            responsibilities=TBC,
-            acceptance_criteria=TBC,
-        ),
+        project_brief=brief,
         deliverables_checklist=checklist,
         client_questions=questions,
     )
-
-
-def generate_mock_analysis(request_text: str) -> AnalyzeResponse:
-    """Generate a structured Stage 1 mock analysis for the given request text."""
-    normalized = " ".join(request_text.lower().split())
-    is_canonical_website = (
-        "website" in normalized
-        and "contact form" in normalized
-        and ("modern" in normalized or "attractive" in normalized or "quickly" in normalized)
-    )
-
-    if is_canonical_website:
-        return _build_canonical_website_mock(request_text)
-
-    return _build_grounded_mock(request_text)

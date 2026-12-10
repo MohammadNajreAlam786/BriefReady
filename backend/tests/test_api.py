@@ -1,4 +1,4 @@
-"""API integration tests for BriefReady Stage 1 backend."""
+"""API integration and regression tests for BriefReady Stage 1 backend."""
 
 import asyncio
 import httpx
@@ -51,12 +51,12 @@ def test_analyze_canonical_website_request():
     assert "Contact form" in confirmed_titles
 
     for item in data["confirmed_requirements"]:
-        assert item["original_quote"].lower() in sample.lower()
+        assert item["original_quote"] in sample
 
     unclear_items = [item["requirement"] for item in data["unclear_requirements"]]
-    assert any("Modern" in req for req in unclear_items)
-    assert any("Attractive" in req for req in unclear_items)
-    assert any("quickly" in req.lower() for req in unclear_items)
+    assert "Modern design" in unclear_items
+    assert "Attractive design" in unclear_items
+    assert "Unclear delivery timeline" in unclear_items
 
     missing_decisions = [item["missing_decision"] for item in data["missing_information"]]
     for expected in [
@@ -70,12 +70,142 @@ def test_analyze_canonical_website_request():
         assert expected in missing_decisions
 
     brief = data["project_brief"]
+    assert brief["project_objectives"] == "To be confirmed"
     assert brief["timeline"] == "To be confirmed"
     assert brief["constraints"] == "To be confirmed"
     assert brief["responsibilities"] == "To be confirmed"
     assert brief["acceptance_criteria"] == "To be confirmed"
     assert len(data["deliverables_checklist"]) >= 4
     assert len(data["client_questions"]) >= 5
+
+
+def test_regression_long_restaurant_website_request_extracts_all_five_features():
+    """Verify all five explicitly requested website features are extracted in Confirmed."""
+    request_text = (
+        "Build a modern website quickly with an attractive design, homepage, "
+        "menu page, online table booking, mobile compatibility and contact form."
+    )
+    response = _request("POST", "/api/analyze", json={"request_text": request_text})
+    assert response.status_code == 200
+    data = response.json()
+
+    confirmed_by_title = {
+        item["title"]: item for item in data["confirmed_requirements"]
+    }
+    expected_confirmed = [
+        "Website development",
+        "Homepage",
+        "Menu page",
+        "Online table booking",
+        "Mobile compatibility",
+        "Contact form",
+    ]
+    for title in expected_confirmed:
+        assert title in confirmed_by_title, f"Missing confirmed requirement: {title}"
+        quote = confirmed_by_title[title]["original_quote"]
+        assert quote in request_text, f"Quote '{quote}' must appear verbatim in request"
+
+    # Vague terms must stay in Unclear and never leak into Confirmed
+    confirmed_quotes_lower = {
+        item["original_quote"].lower() for item in data["confirmed_requirements"]
+    }
+    for vague_word in ("modern", "attractive", "quickly"):
+        assert vague_word not in confirmed_quotes_lower
+
+    unclear_wordings_lower = " ".join(
+        item["original_wording"].lower() for item in data["unclear_requirements"]
+    )
+    assert "modern" in unclear_wordings_lower
+    assert "attractive" in unclear_wordings_lower
+    assert "quickly" in unclear_wordings_lower
+    for item in data["unclear_requirements"]:
+        assert item["original_wording"] in request_text
+
+    # No unsupported assumptions in generated project brief
+    brief = data["project_brief"]
+    required_brief_keys = {
+        "project_overview",
+        "project_objectives",
+        "scope_of_work",
+        "deliverables",
+        "features",
+        "constraints",
+        "timeline",
+        "responsibilities",
+        "acceptance_criteria",
+    }
+    assert set(brief.keys()) == required_brief_keys
+
+    assert brief["project_objectives"] == "To be confirmed"
+    assert brief["constraints"] == "To be confirmed"
+    assert brief["timeline"] == "To be confirmed"
+    assert brief["responsibilities"] == "To be confirmed"
+    assert brief["acceptance_criteria"] == "To be confirmed"
+
+    brief_combined = " ".join(brief.values()).lower()
+    forbidden_assumptions = [
+        "react",
+        "fastapi",
+        "tailwind",
+        "brand goals",
+        "seo",
+        "analytics",
+        "codebase",
+        "hosting",
+    ]
+    for assumption in forbidden_assumptions:
+        assert assumption not in brief_combined
+
+    # Frontend compatibility checks on checklist and questions
+    assert len(data["deliverables_checklist"]) >= 4
+    for chk in data["deliverables_checklist"]:
+        assert {"id", "text", "completed"} <= set(chk.keys())
+
+    assert len(data["client_questions"]) >= 5
+    for q in data["client_questions"]:
+        assert {"id", "question", "priority"} <= set(q.keys())
+        assert q["priority"] in {"High", "Medium", "Low"}
+
+    for section_key in (
+        "confirmed_requirements",
+        "unclear_requirements",
+        "missing_information",
+        "deliverables_checklist",
+        "client_questions",
+    ):
+        ids = [entry["id"] for entry in data[section_key]]
+        assert len(ids) == len(set(ids)), f"Duplicate IDs found in {section_key}: {ids}"
+
+
+def test_regression_plain_five_feature_request_without_vague_adjectives():
+    """Verify extraction works identically when vague modifiers are absent."""
+    request_text = (
+        "We need a website with a homepage, menu page, online table booking, "
+        "mobile compatibility and contact form."
+    )
+    response = _request("POST", "/api/analyze", json={"request_text": request_text})
+    assert response.status_code == 200
+    data = response.json()
+
+    confirmed_titles = {item["title"] for item in data["confirmed_requirements"]}
+    assert {
+        "Website development",
+        "Homepage",
+        "Menu page",
+        "Online table booking",
+        "Mobile compatibility",
+        "Contact form",
+    }.issubset(confirmed_titles)
+
+    for item in data["confirmed_requirements"]:
+        assert item["original_quote"] in request_text
+
+    brief = data["project_brief"]
+    assert brief["project_objectives"] == "To be confirmed"
+    assert brief["constraints"] == "To be confirmed"
+    assert brief["timeline"] == "To be confirmed"
+    assert brief["responsibilities"] == "To be confirmed"
+    assert brief["acceptance_criteria"] == "To be confirmed"
 
 
 def test_analyze_rejects_empty_and_whitespace_requests():
@@ -96,6 +226,10 @@ def test_analyze_does_not_fabricate_confirmed_quotes():
     assert response.status_code == 200
     data = response.json()
     assert data["confirmed_requirements"] == []
-    assert len(data["unclear_requirements"]) >= 1
+    assert len(data["unclear_requirements"]) >= 2
     for item in data["unclear_requirements"]:
-        assert item["original_wording"].lower() in custom.lower()
+        assert item["original_wording"] in custom
+
+    brief = data["project_brief"]
+    for field_value in brief.values():
+        assert field_value == "To be confirmed"
