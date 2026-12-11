@@ -1,5 +1,14 @@
-import { AlertCircle, ArrowRight, Eraser, Loader2 } from "lucide-react";
+import {
+  AlertCircle,
+  ArrowRight,
+  Bot,
+  Eraser,
+  FlaskConical,
+  Loader2,
+  Sparkles,
+} from "lucide-react";
 import { MAX_REQUEST_LENGTH } from "../services/api";
+import { PROVIDER_OPTIONS } from "../utils/providerSelection";
 
 export default function RequestInput({
   requestText,
@@ -9,10 +18,17 @@ export default function RequestInput({
   isLoading,
   validationError,
   textareaRef,
+  selectedProvider,
+  onSelectProvider,
+  geminiStatus,
 }) {
   const charCount = requestText.length;
   const isOverLimit = charCount > MAX_REQUEST_LENGTH;
   const isNearLimit = charCount > MAX_REQUEST_LENGTH * 0.85;
+
+  const activeProviderOption =
+    PROVIDER_OPTIONS.find((option) => option.id === selectedProvider) ||
+    PROVIDER_OPTIONS[0];
 
   const handleSubmit = (event) => {
     event.preventDefault();
@@ -37,7 +53,7 @@ export default function RequestInput({
         </p>
       </div>
 
-      <form onSubmit={handleSubmit} className="mt-6 space-y-4" noValidate>
+      <form onSubmit={handleSubmit} className="mt-6 space-y-5" noValidate>
         <div>
           <div className="mb-2 flex items-center justify-between gap-2">
             <label
@@ -90,6 +106,98 @@ export default function RequestInput({
           )}
         </div>
 
+        {/* Provider Selector */}
+        <div className="rounded-xl border border-slate-200 bg-slate-50/70 p-4">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <span
+              id="provider-selector-label"
+              className="text-xs font-semibold uppercase tracking-wider text-slate-600"
+            >
+              Analysis Provider
+            </span>
+            <span className="text-xs text-slate-500">
+              Choose deterministic Demo output or Live AI via Google Gemini
+            </span>
+          </div>
+
+          <div
+            role="radiogroup"
+            aria-labelledby="provider-selector-label"
+            className="grid gap-3 sm:grid-cols-2"
+          >
+            {PROVIDER_OPTIONS.map((option) => {
+              const isSelected = selectedProvider === option.id;
+              const isGemini = option.id === "gemini";
+              const geminiUnavailable =
+                isGemini && geminiStatus && geminiStatus.available === false;
+
+              return (
+                <button
+                  key={option.id}
+                  type="button"
+                  role="radio"
+                  aria-checked={isSelected}
+                  disabled={isLoading}
+                  onClick={() => onSelectProvider(option.id)}
+                  className={`flex flex-col items-start rounded-xl border p-3.5 text-left transition focus:outline-none focus:ring-2 focus:ring-indigo-500 disabled:cursor-not-allowed disabled:opacity-60 ${
+                    isSelected
+                      ? "border-indigo-500 bg-white ring-1 ring-indigo-500 shadow-xs"
+                      : "border-slate-200 bg-white/70 hover:border-slate-300 hover:bg-white"
+                  }`}
+                >
+                  <div className="flex w-full items-center justify-between gap-2">
+                    <span className="inline-flex items-center gap-2 text-sm font-semibold text-slate-900">
+                      {isGemini ? (
+                        <Sparkles
+                          className={`h-4 w-4 ${
+                            isSelected ? "text-indigo-600" : "text-slate-500"
+                          }`}
+                          aria-hidden="true"
+                        />
+                      ) : (
+                        <FlaskConical
+                          className={`h-4 w-4 ${
+                            isSelected ? "text-indigo-600" : "text-slate-500"
+                          }`}
+                          aria-hidden="true"
+                        />
+                      )}
+                      {option.name}
+                    </span>
+
+                    <div className="flex items-center gap-1.5">
+                      {geminiUnavailable && (
+                        <span className="rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-[11px] font-medium text-amber-700">
+                          Unavailable
+                        </span>
+                      )}
+                      <span
+                        className={`rounded-full border px-2 py-0.5 text-[11px] font-semibold ${
+                          isGemini
+                            ? "border-indigo-200 bg-indigo-50 text-indigo-700"
+                            : "border-slate-200 bg-slate-100 text-slate-700"
+                        }`}
+                      >
+                        {option.badge}
+                      </span>
+                    </div>
+                  </div>
+
+                  <p className="mt-1.5 text-xs leading-relaxed text-slate-600">
+                    {option.description}
+                  </p>
+
+                  {option.quotaNote && (
+                    <p className="mt-1 text-[11px] font-medium text-slate-500">
+                      {option.quotaNote}
+                    </p>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+
         <div className="flex flex-wrap items-center justify-between gap-3">
           <button
             type="button"
@@ -101,23 +209,37 @@ export default function RequestInput({
             <span>Clear Input</span>
           </button>
 
-          <button
-            type="submit"
-            disabled={isLoading || isOverLimit}
-            className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
-          >
-            {isLoading ? (
-              <>
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
-                <span>Analyzing Request...</span>
-              </>
-            ) : (
-              <>
-                <span>Analyze Request</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </>
-            )}
-          </button>
+          <div className="flex flex-wrap items-center gap-3">
+            <span
+              data-testid="selected-provider-indicator"
+              className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-xs font-medium text-slate-700"
+            >
+              <Bot className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
+              <span>Selected: {activeProviderOption.shortLabel}</span>
+            </span>
+
+            <button
+              type="submit"
+              disabled={isLoading || isOverLimit}
+              className="inline-flex items-center gap-2 rounded-lg bg-indigo-600 px-5 py-2.5 text-sm font-semibold text-white shadow-sm transition hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-offset-2 disabled:cursor-not-allowed disabled:opacity-60"
+            >
+              {isLoading ? (
+                <>
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />
+                  <span>
+                    {selectedProvider === "gemini"
+                      ? "Analyzing with Gemini..."
+                      : "Analyzing Request..."}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <span>Analyze Request</span>
+                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                </>
+              )}
+            </button>
+          </div>
         </div>
       </form>
     </section>

@@ -18,3 +18,21 @@ frontend/build/
 *.log
 .DS_Store
 Thumbs.db
+
+# Additional environment files
+.env.*
+!.env.example
+
+backend/.env.*
+!backend/.env.example
+
+frontend/.env.*
+!frontend/.env.example
+
+# Python virtual environments
+.venv/
+venv/
+
+# Frontend tooling
+.vite/
+coverage/

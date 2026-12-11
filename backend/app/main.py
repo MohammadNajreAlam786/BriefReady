@@ -4,18 +4,20 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from app.api.routes import router
 from app.core.config import get_settings
+from app.core.logging import configure_logging
 
 
 def create_app() -> FastAPI:
     """Create and configure the FastAPI application instance."""
+    configure_logging()
     settings = get_settings()
 
     app = FastAPI(
         title=settings.app_name,
         version=settings.app_version,
         description=(
-            "BriefReady Stage 1 backend foundation by Team PromptForge. "
-            "Uses a temporary mock analysis service for integration testing."
+            "BriefReady Stage 2.1 backend by Team PromptForge. "
+            "Supports deterministic Mock, OpenAI, and Google Gemini providers."
         ),
     )
 

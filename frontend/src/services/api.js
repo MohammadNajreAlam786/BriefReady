@@ -2,7 +2,7 @@ const API_BASE_URL = (
   import.meta.env.VITE_API_BASE_URL || "http://127.0.0.1:8000"
 ).replace(/\/+$/, "");
 
-const API_TIMEOUT_MS = Number(import.meta.env.VITE_API_TIMEOUT_MS || 10000);
+const API_TIMEOUT_MS = Number(import.meta.env.VITE_API_TIMEOUT_MS || 50000);
 
 export const MAX_REQUEST_LENGTH = Number(
   import.meta.env.VITE_MAX_REQUEST_LENGTH || 5000
@@ -54,13 +54,17 @@ async function fetchWithTimeout(url, options = {}, timeoutMs = API_TIMEOUT_MS) {
     return response;
   } catch (error) {
     if (error.name === "AbortError") {
-      throw new Error(
+      const timeoutErr = new Error(
         "The request timed out while waiting for the backend server. Please try again."
       );
+      timeoutErr.isNetworkError = true;
+      throw timeoutErr;
     }
-    throw new Error(
+    const networkErr = new Error(
       `Unable to reach the BriefReady backend at ${API_BASE_URL}. Please ensure the backend server is running.`
     );
+    networkErr.isNetworkError = true;
+    throw networkErr;
   } finally {
     clearTimeout(timer);
   }
@@ -100,13 +104,16 @@ export async function checkBackendHealth() {
   return data;
 }
 
-export async function analyzeProjectRequest(requestText) {
+export async function analyzeProjectRequest(requestText, provider = "mock") {
   const response = await fetchWithTimeout(`${API_BASE_URL}/api/analyze`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
     },
-    body: JSON.stringify({ request_text: requestText }),
+    body: JSON.stringify({
+      request_text: requestText,
+      provider,
+    }),
   });
 
   let payload = null;
@@ -120,12 +127,15 @@ export async function analyzeProjectRequest(requestText) {
   }
 
   if (!response.ok) {
-    throw new Error(
+    const apiErr = new Error(
       extractErrorMessage(
         payload,
         `Analysis failed with HTTP status ${response.status}.`
       )
     );
+    apiErr.httpStatus = response.status;
+    apiErr.isNetworkError = false;
+    throw apiErr;
   }
 
   if (!isValidAnalysisResponse(payload)) {

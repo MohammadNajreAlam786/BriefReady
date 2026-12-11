@@ -2,7 +2,17 @@
 
 import asyncio
 import httpx
+import pytest
+from app.core.config import Settings, get_settings
 from app.main import app
+
+
+@pytest.fixture(autouse=True)
+def _force_mock_provider_for_stage1_tests():
+    """Keep Stage 1 deterministic mock tests isolated from local .env settings."""
+    app.dependency_overrides[get_settings] = lambda: Settings(gemini_api_key="")
+    yield
+    app.dependency_overrides.clear()
 
 
 def _request(method: str, path: str, **kwargs) -> httpx.Response:

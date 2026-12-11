@@ -199,7 +199,7 @@ def _extract_unclear_requirements(request_text: str) -> list[UnclearRequirement]
             )
 
     if not unclear:
-        snippet = request_text[:90] + ("..." if len(request_text) > 90 else "")
+        snippet = request_text[:120]
         unclear.append(
             UnclearRequirement(
                 id="unc-1",

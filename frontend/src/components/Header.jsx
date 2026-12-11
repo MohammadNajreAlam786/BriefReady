@@ -1,4 +1,4 @@
-import { FileText, RotateCcw, Wifi, WifiOff } from "lucide-react";
+import { RotateCcw, Wifi, WifiOff } from "lucide-react";
 
 export default function Header({
   hasResults,
@@ -10,18 +10,15 @@ export default function Header({
     <header className="sticky top-0 z-30 border-b border-slate-200 bg-white/95 backdrop-blur">
       <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-4 py-3.5 sm:px-6">
         <div className="flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-indigo-600 text-white shadow-sm">
-            <FileText className="h-5 w-5" aria-hidden="true" />
-          </div>
+          <img
+            src="/briefready-logo.webp.png"
+            alt="BriefReady logo"
+            className="h-10 w-10 shrink-0 object-contain sm:h-11 sm:w-11 md:h-12 md:w-12"
+          />
           <div>
-            <div className="flex items-center gap-2">
-              <span className="text-lg font-semibold tracking-tight text-slate-900">
-                BriefReady
-              </span>
-              <span className="rounded-full border border-indigo-200 bg-indigo-50 px-2 py-0.5 text-xs font-medium text-indigo-700">
-                Stage 1
-              </span>
-            </div>
+            <span className="text-lg font-semibold tracking-tight text-slate-900">
+              BriefReady
+            </span>
             <p className="text-xs text-slate-500">
               Turn unclear requests into clear project briefs.
             </p>

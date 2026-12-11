@@ -25,6 +25,7 @@ import {
   checkBackendHealth,
 } from "../services/api";
 import { useLocalStorageDraft } from "../hooks/useLocalStorageDraft";
+import { useSessionProvider } from "../hooks/useSessionProvider";
 import {
   copyToClipboard,
   formatChecklistText,
@@ -43,8 +44,10 @@ export default function Workspace() {
     lastSavedAt,
     clearDraft,
   } = useLocalStorageDraft();
+  const { selectedProvider, setSelectedProvider } = useSessionProvider();
 
   const [backendStatus, setBackendStatus] = useState("checking");
+  const [geminiStatus, setGeminiStatus] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [validationError, setValidationError] = useState("");
   const [apiError, setApiError] = useState("");
@@ -56,8 +59,12 @@ export default function Workspace() {
   useEffect(() => {
     let active = true;
     checkBackendHealth()
-      .then(() => {
-        if (active) setBackendStatus("online");
+      .then((health) => {
+        if (!active) return;
+        setBackendStatus("online");
+        if (health?.providers?.gemini) {
+          setGeminiStatus(health.providers.gemini);
+        }
       })
       .catch(() => {
         if (active) setBackendStatus("offline");
@@ -148,17 +155,14 @@ export default function Workspace() {
     setIsLoading(true);
 
     try {
-      const result = await analyzeProjectRequest(trimmed);
+      const result = await analyzeProjectRequest(trimmed, selectedProvider);
       setAnalysis(result);
       setBackendStatus("online");
     } catch (error) {
       setApiError(
         error?.message || "An unexpected error occurred while analyzing the request."
       );
-      if (
-        error?.message?.includes("Unable to reach") ||
-        error?.message?.includes("timed out")
-      ) {
+      if (error?.isNetworkError) {
         setBackendStatus("offline");
       }
     } finally {
@@ -289,6 +293,12 @@ export default function Workspace() {
           isLoading={isLoading}
           validationError={validationError}
           textareaRef={textareaRef}
+          selectedProvider={selectedProvider}
+          onSelectProvider={(nextProvider) => {
+            setSelectedProvider(nextProvider);
+            if (apiError) setApiError("");
+          }}
+          geminiStatus={geminiStatus}
         />
 
         <ExampleRequests
@@ -343,8 +353,8 @@ export default function Workspace() {
 
         {analysis && (
           <div className="space-y-6 pt-2">
-            {/* Stage 1 Mock Disclosure Banner */}
-            <div className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-indigo-200 bg-indigo-50/70 px-4 py-3.5 text-sm text-indigo-900">
+            {/* Provider & Grounding Disclosure Banner */}
+            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-200 bg-indigo-50/70 px-4 py-3.5 text-sm text-indigo-900">
               <div className="flex items-start gap-2.5">
                 <Info
                   className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600"
@@ -352,14 +362,25 @@ export default function Workspace() {
                 />
                 <div>
                   <span className="font-semibold">
-                    Stage 1 Integration Preview (Mock Service):{" "}
+                    {analysis.is_mock
+                      ? "Mock / Demo Analysis (Not Live AI): "
+                      : "Google Gemini · Live AI Analysis: "}
                   </span>
                   <span className="text-indigo-800">
                     {analysis.disclaimer ||
-                      "Results come from the temporary Stage 1 mock analysis endpoint. Live LLM integration will be added in Stage 2."}
+                      "Results come from the selected analysis provider."}
                   </span>
                 </div>
               </div>
+              <span
+                className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+                  analysis.is_mock
+                    ? "border-slate-300 bg-white text-slate-700"
+                    : "border-indigo-300 bg-white text-indigo-700"
+                }`}
+              >
+                {analysis.is_mock ? "Mock / Demo" : "Google Gemini · Live AI"}
+              </span>
             </div>
 
             {/* Export & Copy Action Bar */}
@@ -525,7 +546,7 @@ export default function Workspace() {
       <footer className="mt-12 border-t border-slate-200 bg-white py-6">
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-2 px-4 text-xs text-slate-500 sm:px-6">
           <span>
-            BriefReady (Stage 1 Foundation) — Built by Team PromptForge
+            BriefReady — Built by Team PromptForge
           </span>
           <span>Drafts saved automatically in browser LocalStorage</span>
         </div>
