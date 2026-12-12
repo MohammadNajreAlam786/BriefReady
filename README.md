@@ -14,12 +14,12 @@ From that analysis, BriefReady generates an editable nine-section project brief,
 
 ## Live Project Links
 
-| Resource | URL |
-| :--- | :--- |
-| **Live Website** | https://brief-ready-coral-one.vercel.app |
-| **GitHub Repository** | https://github.com/MohammadNajreAlam786/BriefReady |
-| **Backend API** | https://briefready-api-q81q.onrender.com |
-| **API Health Check** | https://briefready-api-q81q.onrender.com/api/health |
+| Resource              | URL                                                 |
+| :-------------------- | :-------------------------------------------------- |
+| **Live Website**      | https://brief-ready-coral-one.vercel.app            |
+| **GitHub Repository** | https://github.com/MohammadNajreAlam786/BriefReady  |
+| **Backend API**       | https://briefready-api-q81q.onrender.com            |
+| **API Health Check**  | https://briefready-api-q81q.onrender.com/api/health |
 
 ---
 
@@ -46,13 +46,13 @@ BriefReady addresses the step before work begins by making what is confirmed, wh
 
 ## Target Users
 
-| User Group | Core Need | How BriefReady Helps |
-| :--- | :--- | :--- |
-| **Freelancers** | Understand scope boundaries before quoting or committing to a deadline. | Produces a concise draft brief, unresolved gaps, and copy-ready client questions. |
-| **Software Developers** | Separate explicitly stated deliverables from assumptions. | Grounds every confirmed item with a verbatim quote and marks gaps as `To be confirmed`. |
-| **Small Development Teams** | Align engineers, designers, and stakeholders around one shared baseline. | Provides a single structured brief and interactive checklist from one pasted message. |
-| **UI/UX Designers** | Unpack subjective aesthetic terms such as *"modern"*, *"clean"*, or *"attractive"*. | Flags ambiguous wording in **Unclear Requirements** and prompts for visual references. |
-| **Project Managers** | Track missing decisions, deliverables, and client follow-ups. | Organizes prioritized clarification questions (`High`, `Medium`, `Low`) and readiness items. |
+| User Group                  | Core Need                                                                           | How BriefReady Helps                                                                         |
+| :-------------------------- | :---------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------- |
+| **Freelancers**             | Understand scope boundaries before quoting or committing to a deadline.             | Produces a concise draft brief, unresolved gaps, and copy-ready client questions.            |
+| **Software Developers**     | Separate explicitly stated deliverables from assumptions.                           | Grounds every confirmed item with a verbatim quote and marks gaps as `To be confirmed`.      |
+| **Small Development Teams** | Align engineers, designers, and stakeholders around one shared baseline.            | Provides a single structured brief and interactive checklist from one pasted message.        |
+| **UI/UX Designers**         | Unpack subjective aesthetic terms such as *"modern"*, *"clean"*, or *"attractive"*. | Flags ambiguous wording in **Unclear Requirements** and prompts for visual references.       |
+| **Project Managers**        | Track missing decisions, deliverables, and client follow-ups.                       | Organizes prioritized clarification questions (`High`, `Medium`, `Low`) and readiness items. |
 
 ---
 
@@ -223,13 +223,13 @@ BriefReady/
 
 ## Technology Stack
 
-| Layer | Technologies Used (Verified in `package.json` & `requirements.txt`) |
-| :--- | :--- |
-| **Frontend** | React (`^19.0.0`), Vite (`^6.1.0`), JavaScript (ES Modules), Tailwind CSS (`^4.0.0` + `@tailwindcss/vite`), Lucide React (`^0.475.0`), HTML5, CSS3 |
-| **Backend** | Python, FastAPI (`>=0.115.0`), Uvicorn (`>=0.32.0`), Pydantic (`>=2.10.0`), python-dotenv (`>=1.0.1`), HTTPX (`>=0.28.0`) |
-| **AI & Analysis** | Google Gemini API via official `google-genai` (`==3.9.0`) SDK, Deterministic Mock Analysis Engine |
-| **Quality & Validation** | Pytest (`>=8.3.0`), Node.js built-in test runner (`node --test`), Shared Evidence-Grounding Validator |
-| **Deployment** | GitHub, Vercel (Frontend), Render (Backend) |
+| Layer                    | Technologies Used (Verified in `package.json` & `requirements.txt`)                                                                                |
+| :----------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **Frontend**             | React (`^19.0.0`), Vite (`^6.1.0`), JavaScript (ES Modules), Tailwind CSS (`^4.0.0` + `@tailwindcss/vite`), Lucide React (`^0.475.0`), HTML5, CSS3 |
+| **Backend**              | Python, FastAPI (`>=0.115.0`), Uvicorn (`>=0.32.0`), Pydantic (`>=2.10.0`), python-dotenv (`>=1.0.1`), HTTPX (`>=0.28.0`)                          |
+| **AI & Analysis**        | Google Gemini API via official `google-genai` (`==3.9.0`) SDK, Deterministic Mock Analysis Engine                                                  |
+| **Quality & Validation** | Pytest (`>=8.3.0`), Node.js built-in test runner (`node --test`), Shared Evidence-Grounding Validator                                              |
+| **Deployment**           | GitHub, Vercel (Frontend), Render (Backend)                                                                                                        |
 
 ---
 
@@ -386,13 +386,13 @@ Open **http://localhost:5173/** in your browser.
 
 ### Frontend — Vercel
 
-| Setting | Value |
-| :--- | :--- |
-| **Production URL** | https://brief-ready-coral-one.vercel.app |
-| **Platform** | Vercel |
-| **Root Directory** | `frontend` |
-| **Build Command** | `npm run build` |
-| **Output Directory** | `dist` |
+| Setting              | Value                                    |
+| :------------------- | :--------------------------------------- |
+| **Production URL**   | https://brief-ready-coral-one.vercel.app |
+| **Platform**         | Vercel                                   |
+| **Root Directory**   | `frontend`                               |
+| **Build Command**    | `npm run build`                          |
+| **Output Directory** | `dist`                                   |
 
 **Vercel Environment Variables:**
 ```env
@@ -405,13 +405,13 @@ VITE_MAX_REQUEST_LENGTH=5000
 
 ### Backend — Render
 
-| Setting | Value |
-| :--- | :--- |
-| **Production URL** | https://briefready-api-q81q.onrender.com |
-| **Platform** | Render |
-| **Root Directory** | `backend` |
-| **Build Command** | `pip install -r requirements.txt` |
-| **Start Command** | `uvicorn app.main:app --host 0.0.0.0 --port $PORT` |
+| Setting            | Value                                              |
+| :----------------- | :------------------------------------------------- |
+| **Production URL** | https://briefready-api-q81q.onrender.com           |
+| **Platform**       | Render                                             |
+| **Root Directory** | `backend`                                          |
+| **Build Command**  | `pip install -r requirements.txt`                  |
+| **Start Command**  | `uvicorn app.main:app --host 0.0.0.0 --port $PORT` |
 
 **Render Environment Variables:**
 ```env
@@ -431,34 +431,6 @@ CORS_ORIGINS=https://brief-ready-coral-one.vercel.app
 - Gemini free-tier API quotas apply across all visitors sharing the backend key.
 
 ---
-
-## Round 1 vs Round 2 — What Changed?
-
-In Round 1, BriefReady was submitted strictly as a proposal-only development plan describing the problem, target users, planned workflow, proposed React and FastAPI architecture, and future validation strategy—explicitly stating that development, research, and testing were not claimed as completed. In Round 2, that proposal was implemented, verified, hardened, and deployed as a publicly accessible web application.
-
-| Area | Round 1 Proposal (Baseline PDF) | Round 2 Actual Implementation | Technical Decisions & Improvements |
-| :--- | :--- | :--- | :--- |
-| **AI Integration** | Planned one server-selected LLM provider (OpenAI or Gemini as candidates) via environment variable. | Supports two user-selectable providers per request: **Mock Analysis** (default) and **Google Gemini** (`google-genai==3.9.0`). | Added a frontend + API `provider` selector so users can demo deterministically without consuming quota or run live Gemini analysis. OpenAI is not a supported production provider (evaluated mid-development and removed so the app ships cleanly with Mock + Gemini). |
-| **Backend Architecture** | Planned FastAPI validation, prompt construction, JSON parsing, and Pydantic checks. | Modular FastAPI app with `ProviderFactory`, `BaseAnalysisProvider`, `MockAnalysisProvider`, `GeminiAnalysisProvider`, `AnalysisService`, `AnalysisDraft`, and `GeminiTrafficGuard`. | Isolated provider adapters behind an ID-free `AnalysisDraft` contract so validation and response mapping are never duplicated per provider. |
-| **Frontend Workspace** | Planned React + Vite + Tailwind CSS page for pasting requests, viewing 3-way classification, editing brief/checklist, and copying questions. | Full React 19 + Vite 6 + Tailwind v4 workspace with official logo/favicon (`frontend/public/briefready-logo.webp.png`), provider selector, 3 example requests, 9-field brief editor, checklist CRUD + progress bar, prioritized questions, and copy actions. | Added `sessionStorage` provider persistence (resetting new sessions to `mock`), `localStorage` draft persistence, and copy helpers guaranteed to read the latest edited state. |
-| **Evidence Grounding** | Planned exact-quote verification, downgrading unsupported claims, and marking gaps `"To be confirmed"`. | Dedicated `grounding_validator.py` running after every provider: exact substring checks, vague-term separation, ungrounded tech/budget/date/goal sanitization, missing-info deduplication, and sequential backend IDs. | Prevents model-invented IDs, prevents subjective adjectives (`modern`, `quickly`) from entering Confirmed requirements, and merges overlapping missing-info categories (`Design references and UX expectations`). |
-| **Deployment** | Planned Vercel frontend + Render backend deployment in Phase E. | Publicly deployed on Vercel (`https://brief-ready-coral-one.vercel.app`) and Render (`https://briefready-api-q81q.onrender.com`) with CORS and secret-free `/api/health`. | Health endpoint exposes per-provider availability (`mock` always available, `gemini` configured/unavailable) while keeping API status independent of Gemini errors. |
-| **Reliability & Safety** | Planned input checks, one JSON repair retry, safe errors, basic rate limiting, and metadata-only logging. | Implemented strict `422`/`429`/`502`/`503` mapping, no silent Mock fallback on Gemini failure, `GeminiTrafficGuard` (concurrency + sliding-window rate limit), bounded `503` retry (`HttpRetryOptions`), and secret-redacting JSON logs. | Never retries `429` quota errors; preserves user input on failure; redacts API keys, headers, and tokens across all structured logs and client error messages. |
-| **Validation & Research** | Round 1 outlined *planned* interviews, surveys, and manual test cases—not completed findings. | Implemented automated Pytest (`24/24`) and Node (`3/3`) test suites, local + production Gemini integration tests, and Stage 3.1 manual QA (`8/8`). | Kept scope honest: Round 1 interviews and surveys remain unconducted and are not claimed as completed research; verification relies on automated software tests and manual product QA. |
-
----
-
-## Testing and Verification Results
-
-> **Verification scope:** Automated tests use mocked Gemini SDK clients so no live API quota is spent during test runs. Live Gemini integration and manual QA results below are reported separately from automated tests.
-
-### Automated Tests & Production Build
-
-| Check | Result | Notes |
-| :--- | :--- | :--- |
-| **Backend Automated Tests (`pytest`)** | **24 / 24 passed** | Covers core API regressions, provider selection, omitted-provider default (`mock`), invalid-provider rejection (`422`), mocked Gemini parsing/error/quota paths, shared grounding validation, rate limiting, and secret redaction. |
-| **Frontend Provider Selection Tests (`node --test`)** | **3 / 3 passed** | Verifies new sessions default to `mock`, only `mock` and `gemini` are exposed, session switching works, and invalid values fall back to `mock`. |
-| **Frontend Production Build (`npm run build`)** | **Passed** | Vite compiled the React + Tailwind production bundle cleanly into `frontend/dist/`. |
 
 ### Live Integration & Manual Production QA
 
