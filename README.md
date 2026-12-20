@@ -1,279 +1,216 @@
 # BriefReady
 
-**Turn unclear requests into clear project briefs.**
+**Turn unclear client requests into clear, structured project briefs.**
 
-BriefReady is an AI-powered project requirement clarification platform that transforms vague, unstructured client messages into structured, editable project briefs. Built for freelancers, software developers, UI/UX designers, and small teams, it separates:
-
-- **Confirmed requirements** backed by exact quotations from the client's original request.
-- **Unclear or ambiguous requirements** that preserve the vague wording needing follow-up.
-- **Missing project information** covering omitted scope, timeline, budget, content, and acceptance decisions.
-
-From that analysis, BriefReady generates an editable nine-section project brief, an interactive deliverables checklist, and prioritized clarification questions so teams can resolve misunderstandings before development begins.
+![React](https://img.shields.io/badge/React-19-61DAFB?style=flat-square&logo=react&logoColor=000)
+![Vite](https://img.shields.io/badge/Vite-6-646CFF?style=flat-square&logo=vite&logoColor=fff)
+![FastAPI](https://img.shields.io/badge/FastAPI-Python-009688?style=flat-square&logo=fastapi&logoColor=fff)
+![Gemini](https://img.shields.io/badge/AI-Google%20Gemini%20SDK-4285F4?style=flat-square&logo=google&logoColor=fff)
 
 ---
 
-## Live Project Links
+## Project Overview
 
-| Resource              | URL                                                 |
-| :-------------------- | :-------------------------------------------------- |
-| **Live Website**      | https://brief-ready-coral-one.vercel.app            |
-| **GitHub Repository** | https://github.com/MohammadNajreAlam786/BriefReady  |
-| **Backend API**       | https://briefready-api-q81q.onrender.com            |
-| **API Health Check**  | https://briefready-api-q81q.onrender.com/api/health |
+**BriefReady** is a full-stack AI-powered requirement clarification and scope-analysis web application. It transforms vague, unstructured client messages into structured, editable project briefs backed strictly by evidence from the original request.
+
+Rather than letting assumptions turn into deliverables, BriefReady separates every client request into:
+
+- **Confirmed Requirements** — concrete deliverables explicitly stated in the request, linked to exact verbatim quotations (`original_quote` and `evidence_quotes`).
+- **Unclear Requirements** — ambiguous, subjective, or unbounded wording (`original_wording`) that requires clarification before estimating or building.
+- **Missing Information** — omitted project decisions (deadlines, budgets, page counts, content ownership, acceptance criteria) paired with targeted client clarification questions.
+
+From this analysis, BriefReady generates an editable project brief tailored to the project category, an interactive deliverables checklist, prioritized client follow-up questions, and an evidence-grounded scope-change comparison workflow when client requirements evolve.
+
+---
+
+## Live Demo and Important Links
+
+| Resource | Link |
+| :--- | :--- |
+| **Live Application** | https://brief-ready-coral-one.vercel.app |
+| **Backend API** | https://briefready-api-q81q.onrender.com |
+| **API Health Check** | https://briefready-api-q81q.onrender.com/api/health |
+| **Interactive API Docs** | https://briefready-api-q81q.onrender.com/docs |
+| **GitHub Repository** | https://github.com/MohammadNajreAlam786/BriefReady |
+
+> **Note:** On Render's free tier, the backend API may take a short cold-start delay on the first request after periods of inactivity. **Mock Analysis** works immediately once the API wakes, while **Google Gemini** availability depends on configured server credentials and API quotas.
 
 ---
 
 ## Problem Statement
 
-> "Client requests often leave important scope decisions unanswered."
+> *"Client requests often leave important scope decisions unanswered."*
 
-BriefReady is designed to turn vague project requests into clear, reviewable briefs that highlight confirmed requirements, ambiguous wording, missing details, and client clarification questions.
+Freelancers, software engineers, designers, and small product teams regularly receive unstructured project inquiries over email or chat, such as:
 
-Clients frequently send early project inquiries over email or chat with requests such as *"Build a modern website quickly with an attractive design and contact form."* While that message states a high-level intent, it leaves critical decisions unanswered—page count, exact deadline, content ownership, design references, form fields, and completion criteria.
+*"Build a modern website quickly with an attractive design and contact form."*
 
-When teams guess or assume answers to those gaps, the communication disconnect leads to:
+While the high-level goal is recognizable, essential engineering and delivery questions remain unanswered: number of pages, exact deadline, budget constraints, content provider, design references, form fields, and completion criteria. Guessing answers to fill these gaps creates avoidable problems:
 
-- **Scope ambiguity** between what the client imagined and what the developer plans to build.
-- **Incorrect estimates** caused by hidden functional complexity.
-- **Clarification loops** spread across repeated back-and-forth messages.
-- **Avoidable rework** when unstated expectations surface mid-project.
-- **Delivery delays** from missing content, assets, or late requirement changes.
-- **Misaligned expectations** at review and handoff.
+- **Scope ambiguity** between client expectations and developer assumptions.
+- **Inaccurate estimates** driven by unclarified complexity.
+- **Repeated clarification loops** instead of structured follow-ups.
+- **Mid-project rework** and **delivery delays** caused by late scope discoveries.
 
-BriefReady addresses the step before work begins by making what is confirmed, what is ambiguous, and what is missing explicitly visible in one editable workspace.
-
----
-
-## Target Users
-
-| User Group                  | Core Need                                                                           | How BriefReady Helps                                                                         |
-| :-------------------------- | :---------------------------------------------------------------------------------- | :------------------------------------------------------------------------------------------- |
-| **Freelancers**             | Understand scope boundaries before quoting or committing to a deadline.             | Produces a concise draft brief, unresolved gaps, and copy-ready client questions.            |
-| **Software Developers**     | Separate explicitly stated deliverables from assumptions.                           | Grounds every confirmed item with a verbatim quote and marks gaps as `To be confirmed`.      |
-| **Small Development Teams** | Align engineers, designers, and stakeholders around one shared baseline.            | Provides a single structured brief and interactive checklist from one pasted message.        |
-| **UI/UX Designers**         | Unpack subjective aesthetic terms such as *"modern"*, *"clean"*, or *"attractive"*. | Flags ambiguous wording in **Unclear Requirements** and prompts for visual references.       |
-| **Project Managers**        | Track missing decisions, deliverables, and client follow-ups.                       | Organizes prioritized clarification questions (`High`, `Medium`, `Low`) and readiness items. |
+BriefReady makes what is explicitly confirmed, what is ambiguous, and what is missing visible before development begins—while keeping humans in control of every edit before communicating with a client.
 
 ---
 
 ## Key Features
 
-### Client Request Input
-- Large multi-line text area for pasting raw client emails or chat messages (`5` to `5,000` characters, enforced on both frontend and backend).
-- Live character counter with near-limit and over-limit validation feedback.
-- Three selectable example client requests (Website Development, Mobile Application, and E-Commerce Development) to test the workflow immediately.
-- **Clear Input** action and **Analyze Request** submission with loading state and inline validation.
+### Core Requirement Analysis
+- **Client Request Editor:** Multi-line request input (`5`–`5,000` characters) with live character count, length validation, clear action, and three built-in sample requests (Website, Mobile App, E-Commerce).
+- **Selectable Providers:** Choose between deterministic **Mock Analysis** (default for new sessions) and live **Google Gemini** AI per request.
+- **Evidence-Backed Classification:**
+  - **Confirmed Requirements** with exact verbatim quotation (`original_quote`), multi-statement evidence (`evidence_quotes`), and explanation.
+  - **Unclear Requirements** preserving ambiguous source phrasing (`original_wording`) and explaining why clarification is required.
+  - **Missing Information** highlighting omitted decisions, impact rationale, and suggested follow-up prompts.
 
-### Selectable Analysis Providers
+### Project Brief, Checklist & Questions
+- **Project-Specific Templates:** Automatically suggests or manually applies specialized brief structures for **Website Development**, **Mobile Application**, **E-commerce Platform**, and **AI/ML Project** (in addition to a nine-section baseline `project_brief`).
+- **Editable Fields & Unresolved Markers:** Edit any brief field inline; unsupported or unmentioned fields remain marked `To be confirmed`.
+- **Interactive Deliverables Checklist:** Check off, add, edit, and delete readiness items with a live completion progress bar.
+- **Prioritized Clarification Questions:** Edit question text, switch priority (**High**, **Medium**, **Low**), and copy individual questions or the entire list.
+- **Live Copy & Export Actions:** Copy the complete formatted brief, checklist, or client questions directly from the latest edited state.
 
-Users can choose which provider runs each request directly inside the workspace:
-
-- **Mock Analysis (Demo — Default):** Selected by default whenever a new browser session opens. Runs deterministic rule-based analysis on the backend without calling any external AI API, making it reliable for demos, previews, and testing even when live AI quotas are exhausted.
-- **Google Gemini (Live AI):** Uses Google's official `google-genai` Python SDK with structured Pydantic output (`AnalysisDraft`) and a backend-managed `GEMINI_API_KEY`. A notice informs users that free-tier quotas and rate limits apply.
-
-If a Gemini request fails (due to quota exhaustion, service overload, timeout, or invalid output), BriefReady displays a clear error message, preserves the user's request text, and **never silently falls back to Mock Analysis**.
-
-### Three-Way Requirement Classification
-
-- **Confirmed Requirements:** Displays requirement title, short explanation, exact verbatim quotation from the original request, and an evidence indicator (`Exact phrase matched in request`).
-- **Unclear Requirements:** Displays the ambiguous requirement label, exact original wording from the request, and an explanation of why clarification is needed.
-- **Missing Information:** Highlights omitted project decisions (such as number of pages, exact deadline, budget and constraints, content provider, design references and UX expectations, contact form fields, booking workflow rules, and acceptance criteria), why each matters, and a suggested client clarification prompt.
-
-### Generated Project Brief
-Generates an editable nine-section brief where any field without explicit support in the client request remains marked **`To be confirmed`**:
-
-1. Project Overview
-2. Project Objectives
-3. Scope of Work
-4. Deliverables
-5. Features
-6. Constraints
-7. Timeline
-8. Responsibilities
-9. Acceptance Criteria
-
-### Smart Scope-Change Detection
-- Dedicated **Scope Detection** workspace tab to compare an **Original Client Request** against an **Updated Client Request** (including loading the current analysis request directly).
-- Identifies four structured change categories with **High**, **Medium**, and **Low** priorities:
-  - **Added Requirements** (present only in the updated request).
-  - **Modified Requirements** (genuine scope, quantity, timeline, budget, or platform changes — paraphrases and synonyms are protected against false positives).
-  - **Removed Requirements** (present in the original request but dropped from the revision).
-  - **Uncertain Changes** (ambiguous wording edits flagged without fabricating functional changes).
-- Displays overall scope impact (`None`, `Low`, `Medium`, `High`), side-by-side comparisons, exact verbatim evidence quotes, a copyable **Scope Change Report**, and **LocalStorage Session Comparison History**.
-- Identical requests short-circuit cleanly with `No concrete scope changes detected` without unnecessary AI API calls.
-
-### Multilingual Requirement Analysis
-- Input language selector supporting **Auto-detect**, **English**, **Hindi**, **Telugu**, **Spanish**, and **French**, including **mixed-language** requests (e.g., Devanagari Hindi or Telugu combined with English feature terms).
-- Output language selector supporting **English** or **Match Request Language**, returning detected/output language metadata (`language_metadata`).
-- Preserves exact **untranslated verbatim quotes** (`original_quote` / `original_wording`) directly from the source request regardless of the selected brief output language.
-
-### Project-Specific Brief Templates
-- Four domain-specialized brief templates selectable manually or auto-suggested from request wording (`GET /api/templates` & `project_type` option):
-  1. **Website Development** (13 fields: Project overview through Open questions).
-  2. **Mobile Application** (14 fields including Target platform, User roles, Authentication, Notifications).
-  3. **E-commerce Platform** (15 fields including Catalog, Cart and checkout, Payment integration, Inventory, Admin dashboard, Shipping, Security).
-  4. **AI/ML Project** (15 fields including Problem statement, Input data, Expected outputs, AI/ML functionality, Model & dataset requirements, Evaluation metrics, API & deployment).
-- Interactive template switcher directly inside the generated brief header allows regenerating the brief for another category without losing the original request.
-- Every template field tracks editable text and status (**`Confirmed`**, **`Unclear`**, **`To be confirmed`**), defaulting unsupported fields to `To be confirmed`.
-
-### Deliverables Checklist
-- Interactive completion checkboxes with a live progress bar (`X of Y completed`).
-- Add new checklist items, edit existing items inline, and delete items.
-
-### Client Clarification Questions
-- Editable question text for every generated question.
-- Priority selector supporting **High**, **Medium**, and **Low** priority labels.
-- One-click **Copy Question** per item and **Copy All Questions**.
-
-### Additional Workspace Capabilities
-- **Copy Actions From Live State:** Copy Complete Brief, Copy Checklist, and Copy Client Questions always export the user's latest edited content rather than the raw initial response, with clipboard fallback handling.
-- **Browser Draft Persistence:** Automatically saves the active request, brief edits, checklist state, and questions in browser `localStorage`, while storing the selected provider in `sessionStorage` so new browser sessions always reset to `mock`.
-- **New Analysis Reset:** Clears the active draft and returns focus to the request editor.
-- **Independent API Status Badge:** Header indicator (`API Connected` / `API Offline`) reflects backend reachability independently of whether Gemini is configured or rate-limited.
-- **Responsive Design:** Adapts cleanly across desktop, tablet, and mobile viewports.
+### Scope Change Detection & Multilingual Workspace
+- **Smart Scope-Change Detection:** Compare an original client request (or load the active analysis request) against an updated request to identify **Added**, **Modified**, **Removed**, and **Uncertain** requirements with exact evidence quotes, priority tags, overall scope impact (`None`–`High`), session history, and a copyable report.
+- **Multilingual Support:** Accepts requests in English, Hindi, Telugu, Spanish, French, and mixed-language text with automatic language detection and configurable output language while keeping source quotes verbatim.
+- **Browser Persistence & Diagnostics:** Saves drafts, language/template preferences, and scope comparison history in `localStorage`, keeps session provider choice in `sessionStorage`, and displays an independent backend connectivity indicator (`API Connected` / `API Offline`).
 
 ---
 
-## Complete Product Workflow
+## How BriefReady Works
 
-1. **Open BriefReady** in the browser (new sessions initialize with Mock Analysis selected).
-2. **Paste a client project request** into the editor (or choose one of the three example requests).
-3. **Select a provider** (**Mock Analysis** or **Google Gemini**) before submitting.
-4. **Click Analyze Request** to send `POST /api/analyze` to the FastAPI backend.
-5. **Review Confirmed Requirements** and verify the exact supporting quotes from the original request.
-6. **Review Unclear Requirements** to see which subjective or unbounded phrases need follow-up.
-7. **Review Missing Information** to identify omitted decisions and suggested questions.
-8. **Examine the Generated Project Brief**, noting all fields marked `To be confirmed`.
-9. **Edit brief fields** directly as scope details are clarified.
-10. **Update the Deliverables Checklist** by checking off, adding, editing, or deleting items.
-11. **Edit and prioritize Client Clarification Questions** (`High`, `Medium`, `Low`).
-12. **Copy the outputs** (complete brief, checklist, individual questions, or all questions) to share with the client.
+### A. Requirement Clarification Workflow
+1. Paste a raw client message (or select one of the example requests).
+2. Select **Request Language**, **Brief Output Language**, **Project Brief Template** (`auto` or explicit category), and **Analysis Provider** (**Mock Analysis** or **Google Gemini**).
+3. Submit **Analyze Request** (`POST /api/analyze`).
+4. Review **Confirmed Requirements** (verifying quoted evidence), **Unclear Requirements**, and **Missing Information**.
+5. Switch or customize the generated **Project Brief** template and edit fields directly.
+6. Manage the **Deliverables Checklist** and refine **Client Clarification Questions**.
+7. Copy the updated brief, checklist, or questions to send back to the client.
 
-> **Human-in-the-loop principle:** BriefReady produces an editable first draft to organize clarification. The user remains responsible for reviewing, editing, and confirming all requirements before quoting, committing to timelines, or messaging a client.
+### B. Scope Change Comparison Workflow
+1. Switch to the **Scope Detection** tab in the workspace navigation.
+2. Enter the **Original Client Request** (or click **Load Current Analysis Request**) and paste the **Updated Client Request**.
+3. Run **Detect Scope Changes** (`POST /api/scope/compare`) to review side-by-side diffs, exact supporting quotes, overall scope impact, and session comparison history.
 
 ---
 
 ## System Architecture
 
-BriefReady separates presentation, request orchestration, AI provider adapters, and deterministic grounding verification into distinct layers:
+BriefReady decouples its React SPA from a FastAPI analysis orchestration service, unified internal Pydantic drafts, provider adapters, and an independent grounding validation pipeline:
 
 ```mermaid
 flowchart TD
-    User["User (Browser)"] --> Frontend["Vercel Frontend (React + Vite + Tailwind CSS)"]
-    Frontend -->|"POST /api/analyze (request, provider, language, template)"| API["Render Backend (FastAPI + Pydantic)"]
-    Frontend -->|"POST /api/scope/compare & GET /api/templates"| API
-    API --> Factory["Provider Factory (Strict Request Selection)"]
+    User["User Browser (React 19 + Vite + Tailwind CSS 4)"] -->|"POST /api/analyze"| AnalyzeAPI["FastAPI Backend (routes.py)"]
+    User -->|"POST /api/scope/compare"| ScopeAPI["FastAPI Backend (routes.py)"]
+    User -->|"GET /api/templates"| TemplatesAPI["Template Registry (template_registry.py)"]
+
+    AnalyzeAPI --> Service["AnalysisService & Traffic Guard"]
+    ScopeAPI --> Service
+
+    Service --> Factory["ProviderFactory (Per-Request Selection)"]
     Factory -->|"provider = mock (default)"| Mock["MockAnalysisProvider & Scope Engine"]
-    Factory -->|"provider = gemini"| Guard["GeminiTrafficGuard (Concurrency + Rate Limit)"]
-    Guard --> Gemini["GeminiAnalysisProvider (google-genai SDK)"]
-    Mock --> Draft["Shared AnalysisDraft / ScopeCompareDraft Schemas"]
+    Factory -->|"provider = gemini"| Gemini["GeminiAnalysisProvider (google-genai SDK)"]
+
+    Mock --> Draft["Shared AnalysisDraft / ScopeCompareDraft"]
     Gemini --> Draft
-    Draft --> Validator["Shared Grounding Validators (Exact Quotes, Template/Brief Sanitization, Backend IDs)"]
-    Validator --> Response["Validated AnalyzeResponse / ScopeCompareResponse JSON"]
-    Response --> Workspace["BriefReady Workspace (Editable Templates, Multilingual Briefs, Scope History)"]
-```
 
----
-
-## Repository Structure
-
-```text
-BriefReady/
-├── backend/
-│   ├── app/
-│   │   ├── api/
-│   │   │   └── routes.py                  # GET /, /api/health, /api/templates, POST /api/analyze & /api/scope/compare
-│   │   ├── core/
-│   │   │   ├── config.py                  # Environment settings & limits
-│   │   │   └── logging.py                 # Secret-redacting JSON structured logging
-│   │   ├── schemas/
-│   │   │   ├── analysis_draft.py          # Shared internal draft schemas (AnalysisDraft, ScopeCompareDraft)
-│   │   │   ├── request.py                 # AnalyzeRequest & ScopeCompareRequest validation
-│   │   │   └── response.py                # AnalyzeResponse, ScopeCompareResponse, TemplatesListResponse, HealthResponse
-│   │   ├── services/
-│   │   │   ├── providers/
-│   │   │   │   ├── base.py                # BaseAnalysisProvider, exceptions, multilingual/scope prompt builders
-│   │   │   │   ├── gemini_provider.py     # Official google-genai async structured output adapter
-│   │   │   │   ├── mock_provider.py       # Deterministic mock analysis & scope adapter
-│   │   │   │   └── provider_factory.py    # Explicit per-request provider selection
-│   │   │   ├── analysis_service.py        # Orchestration, traffic guard & health reporting
-│   │   │   ├── grounding_validator.py     # Exact quote checks, template/brief grounding & sequential IDs
-│   │   │   ├── language_service.py        # Language detection, mixed-language checks & localized phrasing
-│   │   │   ├── mock_analysis.py           # Deterministic multilingual mock extraction logic
-│   │   │   ├── rate_limiter.py            # Shared Gemini concurrency & sliding-window guard
-│   │   │   ├── scope_service.py           # Scope-change comparison engine & grounding validator
-│   │   │   └── template_registry.py       # 4 project brief templates & auto-suggestion engine
-│   │   └── main.py                        # FastAPI app & CORS configuration
-│   ├── tests/
-│   │   ├── test_api.py                    # Core API integration & regression suite
-│   │   ├── test_grounding_regression.py   # Multi-quote, retry & multilingual grounding regression suite
-│   │   ├── test_providers.py              # Mocked Gemini, safety, grounding & logging suite
-│   │   └── test_round3.py                 # Scope detection, multilingual & template test suite
-│   ├── .env.example
-│   └── requirements.txt
-├── frontend/
-│   ├── public/
-│   │   └── briefready-logo.webp.png       # Official logo & favicon asset (PNG payload)
-│   ├── src/
-│   │   ├── components/
-│   │   │   ├── ClientQuestions.jsx
-│   │   │   ├── ConfirmedRequirements.jsx
-│   │   │   ├── DeliverablesChecklist.jsx
-│   │   │   ├── ExampleRequests.jsx
-│   │   │   ├── Header.jsx
-│   │   │   ├── MissingInformation.jsx
-│   │   │   ├── ProjectBrief.jsx           # Template-aware editable brief + switcher
-│   │   │   ├── RequestInput.jsx           # Request input, language/template controls & provider selector
-│   │   │   ├── ScopeComparison.jsx        # Smart scope-change comparison workspace & history
-│   │   │   ├── SummaryCards.jsx
-│   │   │   └── UnclearRequirements.jsx
-│   │   ├── hooks/
-│   │   │   ├── useLocalStorageDraft.js    # Persistent draft, preferences & scope history state
-│   │   │   └── useSessionProvider.js      # Session-scoped provider selection (defaults to mock)
-│   │   ├── pages/
-│   │   │   └── Workspace.jsx              # Main application workspace & tab coordinator
-│   │   ├── services/
-│   │   │   └── api.js                     # Timeout-aware API client & response validators
-│   │   ├── utils/
-│   │   │   ├── formatters.js              # Copy/export formatters, language/template options & examples
-│   │   │   └── providerSelection.js       # Provider option metadata & session helpers
-│   │   ├── App.jsx
-│   │   ├── index.css
-│   │   └── main.jsx
-│   ├── tests/
-│   │   ├── providerSelection.test.mjs     # Node.js unit tests for provider selection
-│   │   └── round3Helpers.test.mjs         # Node.js unit tests for Round 3 exports & options
-│   ├── .env.example
-│   ├── index.html
-│   ├── package.json
-│   └── vite.config.js
-├── .gitignore
-└── README.md
+    Draft --> Validator["Shared Grounding Validator (grounding_validator.py / scope_service.py)"]
+    Validator -->|"Validates exact quotes & sanitizes fields"| Response["AnalyzeResponse / ScopeCompareResponse"]
+    Validator -->|"Live Gemini quote failure (max 1 retry)"| Gemini
+    Response --> Storage["BriefReady Workspace + LocalStorage Drafts"]
 ```
 
 ---
 
 ## Technology Stack
 
-| Layer                    | Technologies Used (Verified in `package.json` & `requirements.txt`)                                                                                |
-| :----------------------- | :------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Frontend**             | React (`^19.0.0`), Vite (`^6.1.0`), JavaScript (ES Modules), Tailwind CSS (`^4.0.0` + `@tailwindcss/vite`), Lucide React (`^0.475.0`), HTML5, CSS3 |
-| **Backend**              | Python, FastAPI (`>=0.115.0`), Uvicorn (`>=0.32.0`), Pydantic (`>=2.10.0`), python-dotenv (`>=1.0.1`), HTTPX (`>=0.28.0`)                          |
-| **AI & Analysis**        | Google Gemini API via official `google-genai` (`==3.9.0`) SDK, Deterministic Mock Analysis Engine                                                  |
-| **Quality & Validation** | Pytest (`>=8.3.0`), Node.js built-in test runner (`node --test`), Shared Evidence-Grounding Validator                                              |
-| **Deployment**           | GitHub, Vercel (Frontend), Render (Backend)                                                                                                        |
+| Layer | Technologies Used |
+| :--- | :--- |
+| **Frontend** | React (`^19.0.0`), Vite (`^6.1.0`), JavaScript (ES Modules), Tailwind CSS (`^4.0.0`, `@tailwindcss/vite`), Lucide React (`^0.475.0`) |
+| **Backend** | Python, FastAPI (`>=0.115.0`), Uvicorn (`>=0.32.0`), Pydantic (`>=2.10.0`), `python-dotenv` (`>=1.0.1`), HTTPX (`>=0.28.0`) |
+| **AI & Analysis** | Google Gemini API via official `google-genai` SDK (`==3.9.0`), Deterministic Mock Analysis Engine |
+| **Testing** | Pytest (`>=8.3.0`), Node.js Built-in Test Runner (`node --test`) |
+| **Deployment** | Vercel (Frontend), Render (Backend), GitHub |
+
+---
+
+## AI Provider Integration
+
+BriefReady routes every request explicitly through `ProviderFactory` (`backend/app/services/providers/provider_factory.py`) supporting two adapters sharing `BaseAnalysisProvider`:
+
+| Provider | Selection | Execution Behavior | Use Case |
+| :--- | :--- | :--- | :--- |
+| **`mock`** | Default for new sessions and omitted API `provider` fields | Deterministic rule-based analysis and scope comparison; zero external API calls | Instant demos, offline/local testing, quota-free fallback check |
+| **`gemini`** | User-selected per request in the UI or API payload | Async structured JSON/Pydantic generation via Google's `google-genai` SDK (`gemini-3.1-flash-lite` by default) protected by `GeminiTrafficGuard` | Live AI analysis across complex, multi-paragraph, or multilingual requests |
+
+### Operational Safeguards
+- **No Silent Mock Fallback:** If Google Gemini fails (quota exhaustion `429`, missing key `503`, timeout, network failure, safety block, or validation rejection `502`), BriefReady surfaces a clear error message, keeps the user's input intact, and **never** disguises Mock output as live AI analysis.
+- **Public Traffic Protection:** `GeminiTrafficGuard` (`backend/app/services/rate_limiter.py`) enforces bounded concurrency (`GEMINI_MAX_CONCURRENT_REQUESTS`) and sliding-window rate limits (`GEMINI_RATE_LIMIT_REQUESTS` / `GEMINI_RATE_LIMIT_WINDOW_SECONDS`) on Gemini requests while leaving Mock unthrottled.
+
+---
+
+## Evidence Grounding and Validation
+
+In requirement engineering tools, AI-hallucinated assumptions become scope disputes if presented as agreed deliverables. BriefReady enforces a mandatory backend validation stage (`backend/app/services/grounding_validator.py` and `backend/app/services/scope_service.py`) after both Mock and Gemini adapters return drafts:
+
+### Grounding Guarantees
+- **Exact Contiguous Substring Verification:** Every Confirmed requirement (`original_quote`) and Unclear requirement (`original_wording`) must match an exact contiguous substring of the original client request.
+- **Multi-Statement Evidence (`evidence_quotes`):** When a confirmed requirement combines facts from separate sentences (for example, desktop storefront and native mobile apps), `ConfirmedRequirementDraft` and `ConfirmedRequirement` support multiple independent contiguous substrings via `evidence_quotes` rather than merging sentences with `...`.
+- **Safe Whitespace & Delimiter Normalization:** `_extract_exact_contiguous_quote` safely unwraps stray outer quote marks (`"..."`, `'...'`, `“...”`, `` `...` ``) or single leading bullet markers (`- `, `* `, `• `) and aligns `\r\n` / whitespace formatting only if the resulting slice is returned verbatim from `original_request`.
+- **Strict Rejection of Paraphrases, Translations & Subjective Claims:** Non-contiguous stitches containing `...`/`…`, translated quotes, missing/invented phrases, or vague adjectives (`modern`, `quickly`, `attractive`, etc.) trigger `EvidenceValidationError`. Ambiguous or omitted details must be categorized under Unclear or Missing instead of Confirmed.
+- **Unsupported Field Sanitization:** Unsubstantiated project brief or template fields (invented frameworks, timelines, budgets, or objectives absent from the client request) are forced back to `To be confirmed`.
+- **Bounded Corrective Retry for Gemini:** If a live Gemini response fails evidence validation on attempt 1, `AnalysisService` sends **one bounded corrective retry** (`build_grounding_retry_feedback`) instructing Gemini to copy exact contiguous substrings from `<client_request>` or split multi-statement evidence into `evidence_quotes`. If the retry still fails grounding validation, `AnalysisService` fails closed and returns HTTP `502 Bad Gateway` without bypassing the validator.
+
+---
+
+## Supported Languages
+
+`backend/app/services/language_service.py` provides script and lexical language detection alongside localized analysis output:
+
+| Code | Language | Support Details |
+| :--- | :--- | :--- |
+| `auto` | Auto-detect | Detects script and lexical markers automatically (default input setting) |
+| `en` | English | Full analysis, templates, and scope comparison |
+| `hi` | Hindi | Devanagari script and common Romanized Hindi markers |
+| `te` | Telugu | Telugu script and common Romanized Telugu markers |
+| `es` | Spanish | Spanish accents and lexical markers |
+| `fr` | French | French accents and lexical markers |
+
+- **Mixed-Language Requests:** Requests combining multiple languages (e.g., Hindi/Telugu prompts with English feature names like `restaurant website` or `online booking`) are flagged with `is_mixed_language: true`.
+- **Output Language Control:** Users can output the generated brief and questions in **English** (`output_language: "en"`) or **Match Request Language** (`output_language: "original"`).
+- **Verbatim Quote Integrity:** Regardless of output language, `original_quote`, `evidence_quotes`, and `original_wording` preserve the client's original text verbatim without translation.
+
+---
+
+## Project-Specific Templates
+
+`backend/app/services/template_registry.py` exposes four specialized brief templates (`GET /api/templates`) alongside `auto` suggestion (`suggest_project_template`), with manual override support before or after analysis without losing the request text:
+
+| Category (`project_type`) | Fields | Key Template Fields Covered |
+| :--- | :---: | :--- |
+| **Website Development** (`website`) | 13 | Project overview, Website purpose, Target audience, Required pages, Core features, UI/UX requirements, Responsive requirements, Integrations, Technical requirements, Deliverables, Timeline, Budget, Open questions |
+| **Mobile Application** (`mobile`) | 14 | Application overview, Target platform (`Android/iOS/Both`), Target audience, User roles, Core features, Screens and navigation, Authentication, Notifications, Integrations, Technical requirements, Deliverables, Timeline, Budget, Open questions |
+| **E-commerce Platform** (`ecommerce`) | 15 | Business overview, Product categories, Customer functionality, Product management, Cart and checkout, Payment integration, Order management, Inventory management, Admin dashboard, Shipping and delivery, Security requirements, Deliverables, Timeline, Budget, Open questions |
+| **AI/ML Project** (`ai_ml`) | 15 | Problem statement, Project objective, Target users, Input data, Expected outputs, AI/ML functionality, Model requirements, Dataset requirements, Evaluation metrics, API/integration requirements, Deployment requirements, Deliverables, Timeline, Budget, Open questions |
+
+Each generated field tracks an editable value and status (`Confirmed`, `Unclear`, or `To be confirmed`), keeping `project_brief` populated in parallel for backward API compatibility.
 
 ---
 
 ## API Documentation
 
+Base URL (Local): `http://127.0.0.1:8000` | Base URL (Production): `https://briefready-api-q81q.onrender.com`
+
 ### `GET /`
-Returns root API metadata (`service`, `product`, `version`, `analysis_mode`, `default_provider`, `selected_provider`, `endpoints`, plus internal diagnostic fields) without exposing secrets.
+Returns root API metadata (`service`, `product`, `version`, `analysis_mode`, `default_provider`, `selected_provider`, `endpoints`, and server metadata).
 
 ### `GET /api/health`
-Returns backend health, internal diagnostic version/stage metadata, default provider (`"mock"`), and secret-free availability for both `mock` and `gemini`.
+Returns service health and secret-free availability metadata for both `mock` and `gemini`:
 
-**Example response (`200 OK`):**
 ```json
 {
   "status": "ok",
@@ -306,26 +243,15 @@ Returns backend health, internal diagnostic version/stage metadata, default prov
 ```
 
 ### `GET /api/templates`
-Returns the catalog of all supported project-specific brief templates (`website`, `mobile`, `ecommerce`, `ai_ml`) along with their ordered field keys and labels.
+Returns all four project-specific brief templates (`website`, `mobile`, `ecommerce`, `ai_ml`) with their field keys and display labels.
 
 ### `POST /api/analyze`
-Analyzes a client project request using the explicitly selected provider (`mock` or `gemini`), optional language settings (`input_language`: `auto|en|hi|te|es|fr`, `output_language`: `en|original|hi|te|es|fr`), and optional project template (`project_type`: `auto|website|mobile|ecommerce|ai_ml`). If omitted, `provider` defaults to **`mock`**, `input_language` defaults to **`auto`**, `output_language` defaults to **`en`**, and `project_type` defaults to **`auto`**.
+Analyzes a client request using `provider` (`mock` default or `gemini`), optional `input_language` (`auto`, `en`, `hi`, `te`, `es`, `fr`), optional `output_language` (`en`, `original`, `hi`, `te`, `es`, `fr`), and optional `project_type` (`auto`, `website`, `mobile`, `ecommerce`, `ai_ml`).
 
-**Request body (Mock with multilingual & template settings):**
+**Example Request:**
 ```json
 {
-  "request_text": "Build a restaurant website with a homepage, menu page, online booking and contact form.",
-  "provider": "mock",
-  "input_language": "auto",
-  "output_language": "en",
-  "project_type": "auto"
-}
-```
-
-**Request body (Gemini):**
-```json
-{
-  "request_text": "Build a restaurant website with a homepage, menu page, online booking and contact form.",
+  "request_text": "Build an e-commerce website with a product catalog, cart and checkout, and payment integration.",
   "provider": "gemini",
   "input_language": "auto",
   "output_language": "en",
@@ -333,94 +259,155 @@ Analyzes a client project request using the explicitly selected provider (`mock`
 }
 ```
 
-**Response fields (`200 OK`):**
-- `original_request` (`string`)
-- `analysis_mode` (`"mock_stage_1"` or `"gemini"`)
-- `is_mock` (`boolean`)
-- `disclaimer` (`string`)
-- `confirmed_requirements` (`[{ id, title, explanation, original_quote, evidence_indicator }]`)
-- `unclear_requirements` (`[{ id, requirement, original_wording, why_clarification_needed }]`)
-- `missing_information` (`[{ id, missing_decision, why_it_matters, suggested_clarification }]`)
-- `project_brief` (`{ project_overview, project_objectives, scope_of_work, deliverables, features, constraints, timeline, responsibilities, acceptance_criteria }`)
-- `deliverables_checklist` (`[{ id, text, completed }]`)
-- `client_questions` (`[{ id, question, priority }]`)
-- `language_metadata` (`{ input_language_requested, detected_language, detected_language_name, is_mixed_language, output_language, output_language_name, detection_method }`)
-- `template_analysis` (`{ selected_template, suggested_template, suggestion_reason, template_label, fields: [{ key, label, value, status }] }`)
+**Response Structure (`200 OK`):**
+- `original_request`, `analysis_mode`, `is_mock`, `disclaimer`
+- `confirmed_requirements`: `[{ id, title, explanation, original_quote, evidence_quotes, evidence_indicator }]`
+- `unclear_requirements`: `[{ id, requirement, original_wording, why_clarification_needed }]`
+- `missing_information`: `[{ id, missing_decision, why_it_matters, suggested_clarification }]`
+- `project_brief`: `{ project_overview, project_objectives, scope_of_work, deliverables, features, constraints, timeline, responsibilities, acceptance_criteria }`
+- `deliverables_checklist`: `[{ id, text, completed }]`
+- `client_questions`: `[{ id, question, priority }]`
+- `language_metadata`: `{ input_language_requested, detected_language, detected_language_name, is_mixed_language, output_language, output_language_name, detection_method }`
+- `template_analysis`: `{ selected_template, suggested_template, suggestion_reason, template_label, fields: [{ key, label, value, status }] }`
 
 ### `POST /api/scope/compare`
-Compares an `original_request` (and optional `original_brief`) against an `updated_request` using `mock` or `gemini`, identifying grounded **Added**, **Modified**, **Removed**, and **Uncertain** changes with verbatim quotes, priority labels, and overall scope impact (`None`, `Low`, `Medium`, `High`). Identical requests immediately return a zero-change response without calling Gemini.
+Compares `original_request` (and optional `original_brief`) against `updated_request` using `mock` or `gemini`, with `input_language` and `output_language`. Identical requests short-circuit with `no_changes_detected: true` and `overall_impact: "None"` without consuming Gemini quota.
 
-**Error status codes:**
-- `422 Unprocessable Entity` — Empty, too-short (`< 5` chars), or over-limit (`> 5,000` chars) `request_text`, or unsupported `provider` value.
-- `429 Too Many Requests` — Gemini API quota exhausted or backend sliding-window/concurrency limit reached.
-- `502 Bad Gateway` — Upstream Gemini error (`503`/`504`/network/auth/block), structured output parse failure, or grounding validation failure.
-- `503 Service Unavailable` — `provider="gemini"` requested while `GEMINI_API_KEY` or `GEMINI_MODEL` is not configured on the backend.
-- `500 Internal Server Error` — Unexpected unhandled server exception (generic message returned; details logged safely server-side).
+**Example Request:**
+```json
+{
+  "original_request": "Build a website in 4 weeks with homepage and user login.",
+  "updated_request": "Build a website in 2 weeks with homepage and payment integration.",
+  "provider": "mock",
+  "input_language": "auto",
+  "output_language": "en"
+}
+```
+
+**Response Structure (`200 OK`):**
+- `original_request`, `updated_request`, `analysis_mode`, `is_mock`, `no_changes_detected`, `message`, `language_metadata`
+- `summary`: `{ added_count, modified_count, removed_count, uncertain_count, overall_impact }`
+- `added_requirements`, `modified_requirements`, `removed_requirements`, `uncertain_changes`
+
+### Error Status Codes
+- `422 Unprocessable Entity` — Request outside length bounds (`5`–`5,000` chars) or unsupported `provider` / language / template value.
+- `429 Too Many Requests` — Gemini quota exhausted or sliding-window/concurrency limit reached.
+- `502 Bad Gateway` — Upstream Gemini error, incomplete/blocked output, JSON/schema parse error, or repeated evidence grounding failure.
+- `503 Service Unavailable` — `provider="gemini"` requested without configured `GEMINI_API_KEY` or `GEMINI_MODEL`.
+- `500 Internal Server Error` — Unhandled server exception (secret-free generic message).
 
 ---
 
-## Local Installation and Setup (Windows PowerShell)
+## Repository Structure
 
-### 1. Clone Repository
+```text
+BriefReady/
+├── backend/
+│   ├── app/
+│   │   ├── api/
+│   │   │   └── routes.py                     # FastAPI endpoints & error translation
+│   │   ├── core/
+│   │   │   ├── config.py                     # Pydantic environment settings
+│   │   │   └── logging.py                    # Secret-redacting JSON logger
+│   │   ├── schemas/
+│   │   │   ├── analysis_draft.py             # Shared ID-free provider draft schemas
+│   │   │   ├── request.py                    # AnalyzeRequest & ScopeCompareRequest
+│   │   │   └── response.py                   # API response schemas
+│   │   ├── services/
+│   │   │   ├── providers/
+│   │   │   │   ├── base.py                   # BaseAnalysisProvider, prompts & retry feedback
+│   │   │   │   ├── gemini_provider.py        # Official google-genai async adapter
+│   │   │   │   ├── mock_provider.py          # Deterministic mock adapter
+│   │   │   │   └── provider_factory.py       # Explicit per-request provider selection
+│   │   │   ├── analysis_service.py           # Orchestration, guard & bounded Gemini retry
+│   │   │   ├── grounding_validator.py        # Exact substring checks & field sanitization
+│   │   │   ├── language_service.py           # Language detection & localized labels
+│   │   │   ├── mock_analysis.py              # Multilingual deterministic analyzer
+│   │   │   ├── rate_limiter.py               # Gemini concurrency & rate-limit guard
+│   │   │   ├── scope_service.py              # Scope comparison engine & validator
+│   │   │   └── template_registry.py          # Project brief template catalog & matcher
+│   │   └── main.py                           # FastAPI app & CORS middleware
+│   ├── tests/
+│   │   ├── test_api.py                       # Core API & regression tests
+│   │   ├── test_grounding_regression.py      # Multi-quote, retry & multilingual grounding tests
+│   │   ├── test_providers.py                 # Mocked Gemini, safety & logging tests
+│   │   └── test_round3.py                    # Scope, multilingual & template tests
+│   ├── .env.example
+│   └── requirements.txt
+├── frontend/
+│   ├── public/
+│   │   └── briefready-logo.webp.png          # Brand logo & favicon asset
+│   ├── src/
+│   │   ├── components/
+│   │   │   ├── ClientQuestions.jsx
+│   │   │   ├── ConfirmedRequirements.jsx
+│   │   │   ├── DeliverablesChecklist.jsx
+│   │   │   ├── ExampleRequests.jsx
+│   │   │   ├── Header.jsx
+│   │   │   ├── MissingInformation.jsx
+│   │   │   ├── ProjectBrief.jsx
+│   │   │   ├── RequestInput.jsx
+│   │   │   ├── ScopeComparison.jsx
+│   │   │   ├── SummaryCards.jsx
+│   │   │   └── UnclearRequirements.jsx
+│   │   ├── hooks/
+│   │   │   ├── useLocalStorageDraft.js       # Draft, preference & scope history persistence
+│   │   │   └── useSessionProvider.js         # Session-scoped provider choice
+│   │   ├── services/
+│   │   │   └── api.js                        # Timeout-aware fetch client & validators
+│   │   ├── pages/
+│   │   │   └── Workspace.jsx                 # Main workspace & tab orchestration
+│   │   ├── utils/
+│   │   │   ├── formatters.js                 # Brief/checklist/scope export formatters
+│   │   │   └── providerSelection.js          # Provider metadata & defaults
+│   │   ├── App.jsx
+│   │   ├── index.css
+│   │   └── main.jsx
+│   ├── tests/
+│   │   ├── providerSelection.test.mjs
+│   │   └── round3Helpers.test.mjs
+│   ├── .env.example
+│   ├── index.html
+│   ├── package.json
+│   └── vite.config.js
+├── .gitignore
+└── README.md
+```
 
+---
+
+## Local Installation and Setup
+
+Instructions below use Windows PowerShell (adapt `.venv/bin/activate` for macOS/Linux):
+
+### 1. Clone the Repository
 ```powershell
 git clone https://github.com/MohammadNajreAlam786/BriefReady.git
 cd BriefReady
 ```
 
-### 2. Backend Setup
-
+### 2. Backend Setup & Startup
 ```powershell
 cd backend
 python -m venv .venv
 .\.venv\Scripts\Activate.ps1
 python -m pip install -r requirements.txt
+Copy-Item .env.example .env
 ```
 
-Create `backend/.env` (never commit this file):
-
-```env
-DEFAULT_PROVIDER=mock
-AI_TIMEOUT_SECONDS=45
-GEMINI_API_KEY=your_gemini_api_key
-GEMINI_MODEL=gemini-3.1-flash-lite
-GEMINI_MAX_CONCURRENT_REQUESTS=3
-GEMINI_RATE_LIMIT_REQUESTS=20
-GEMINI_RATE_LIMIT_WINDOW_SECONDS=60
-CORS_ORIGINS=http://localhost:5173,http://127.0.0.1:5173
-```
-
-**How to get a Gemini API key:**
-1. Open [Google AI Studio](https://aistudio.google.com/) and sign in with your Google account.
-2. Navigate to **Get API key** and create an API key in a Google Cloud project.
-3. Paste the key into `GEMINI_API_KEY` inside `backend/.env`. (If you leave `GEMINI_API_KEY` empty, Mock Analysis still works normally.)
-
-### 3. Start Backend
+Add your Gemini key to `backend/.env` if you want to run live Gemini analysis (optional — Mock Analysis works with an empty key), then start Uvicorn:
 
 ```powershell
 python -m uvicorn app.main:app --reload --host 127.0.0.1 --port 8000
 ```
 
-### 4. Frontend Setup
-
-Open a second PowerShell terminal from the repository root:
+### 3. Frontend Setup & Startup
+Open a second terminal at the repository root:
 
 ```powershell
 cd frontend
 npm install
-```
-
-Create `frontend/.env`:
-
-```env
-VITE_API_BASE_URL=http://127.0.0.1:8000
-VITE_API_TIMEOUT_MS=50000
-VITE_MAX_REQUEST_LENGTH=5000
-```
-
-### 5. Start Frontend
-
-```powershell
+Copy-Item .env.example .env
 npm run dev
 ```
 
@@ -428,104 +415,107 @@ Open **http://localhost:5173/** in your browser.
 
 ---
 
-## Production Deployment
+## Environment Variables
 
-### Frontend — Vercel
+### Backend (`backend/.env.example`)
 
-| Setting              | Value                                    |
-| :------------------- | :--------------------------------------- |
-| **Production URL**   | https://brief-ready-coral-one.vercel.app |
-| **Platform**         | Vercel                                   |
-| **Root Directory**   | `frontend`                               |
-| **Build Command**    | `npm run build`                          |
-| **Output Directory** | `dist`                                   |
+| Variable | Default / Example | Purpose |
+| :--- | :--- | :--- |
+| `APP_NAME` | `BriefReady API` | Service display name |
+| `APP_VERSION` | `0.3.0` | API semantic version |
+| `APP_ENV` | `development` | Environment label |
+| `APP_STAGE` | `Stage 2.3` | Internal backend stage label |
+| `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Comma-separated allowed frontend origins |
+| `MIN_REQUEST_LENGTH` | `5` | Minimum accepted characters |
+| `MAX_REQUEST_LENGTH` | `5000` | Maximum accepted characters |
+| `DEFAULT_PROVIDER` | `mock` | Default provider (`mock` or `gemini`) |
+| `AI_TIMEOUT_SECONDS` | `45` | Async timeout for Gemini requests |
+| `GEMINI_API_KEY` | *(empty placeholder)* | Google AI Studio API key (**backend only**) |
+| `GEMINI_MODEL` | `gemini-3.1-flash-lite` | Target Gemini model ID |
+| `GEMINI_MAX_CONCURRENT_REQUESTS` | `3` | Max simultaneous Gemini calls per worker |
+| `GEMINI_RATE_LIMIT_REQUESTS` | `20` | Sliding-window Gemini request cap |
+| `GEMINI_RATE_LIMIT_WINDOW_SECONDS` | `60` | Sliding-window duration in seconds |
 
-**Vercel Environment Variables:**
-```env
-VITE_API_BASE_URL=https://briefready-api-q81q.onrender.com
-VITE_API_TIMEOUT_MS=50000
-VITE_MAX_REQUEST_LENGTH=5000
-```
+### Frontend (`frontend/.env.example`)
 
-> **Security rule:** Keep `GEMINI_API_KEY` exclusively on the Render backend. Never add `GEMINI_API_KEY` or any API secret to Vercel frontend environment variables.
-
-### Backend — Render
-
-| Setting            | Value                                              |
-| :----------------- | :------------------------------------------------- |
-| **Production URL** | https://briefready-api-q81q.onrender.com           |
-| **Platform**       | Render                                             |
-| **Root Directory** | `backend`                                          |
-| **Build Command**  | `pip install -r requirements.txt`                  |
-| **Start Command**  | `uvicorn app.main:app --host 0.0.0.0 --port $PORT` |
-
-**Render Environment Variables:**
-```env
-DEFAULT_PROVIDER=mock
-AI_TIMEOUT_SECONDS=45
-GEMINI_API_KEY=<configured-secret-on-render>
-GEMINI_MODEL=gemini-3.1-flash-lite
-GEMINI_MAX_CONCURRENT_REQUESTS=3
-GEMINI_RATE_LIMIT_REQUESTS=20
-GEMINI_RATE_LIMIT_WINDOW_SECONDS=60
-CORS_ORIGINS=https://brief-ready-coral-one.vercel.app
-```
-
-**Production CORS & Free-Tier Notes:**
-- `CORS_ORIGINS` restricts cross-origin requests to the Vercel frontend origin (`https://brief-ready-coral-one.vercel.app`).
-- On Render's free tier, the backend service may spin down after inactivity, causing a cold-start delay on the first request (`GET /api/health` or `POST /api/analyze`).
-- Gemini free-tier API quotas apply across all visitors sharing the backend key.
+| Variable | Default / Example | Purpose |
+| :--- | :--- | :--- |
+| `VITE_API_BASE_URL` | `http://127.0.0.1:8000` | FastAPI backend base URL |
+| `VITE_API_TIMEOUT_MS` | `50000` | Request abort timeout in milliseconds |
+| `VITE_MAX_REQUEST_LENGTH` | `5000` | Client-side character limit |
 
 ---
 
-### Running Automated Tests Locally
+## Production Deployment
 
+| Component | Platform | Root Directory | Build / Start Command | Production URL |
+| :--- | :--- | :--- | :--- | :--- |
+| **Frontend** | Vercel | `frontend` | `npm run build` (`dist/`) | https://brief-ready-coral-one.vercel.app |
+| **Backend** | Render | `backend` | `pip install -r requirements.txt` <br> `uvicorn app.main:app --host 0.0.0.0 --port $PORT` | https://briefready-api-q81q.onrender.com |
+
+- Set `CORS_ORIGINS=https://brief-ready-coral-one.vercel.app` on Render.
+- Set `VITE_API_BASE_URL=https://briefready-api-q81q.onrender.com` on Vercel.
+- **Never** store `GEMINI_API_KEY` in Vercel or any `VITE_` environment variable.
+
+---
+
+## Testing and Verification
+
+### Automated Test Commands
 ```powershell
-# Backend automated test suite (Mock + Mocked Gemini SDK)
+# Backend test suite
 cd backend
 .\.venv\Scripts\python -m pytest -v
 
-# Frontend unit tests & production bundle build
+# Frontend unit tests & production build
 cd ..\frontend
 node --test tests/*.mjs
 npm run build
 ```
 
-### Verified Local & Previous Production Checks
+### Last Recorded Verification Results
 
-- **Backend Automated Tests (`python -m pytest -v`):** **44 / 44 passed** (9 core API/regression + 15 mocked Gemini/provider/safety + 13 Round 3 scope/multilingual/template + 7 grounding regression tests).
-- **Frontend Unit Tests (`node --test tests/*.mjs`):** **6 / 6 passed** (session provider selection + Round 3 export/template/scope helpers).
-- **Frontend Production Build (`npm run build`):** Passed cleanly (`vite build`).
-- **Round 2 Live Deployment Baseline:** Previously verified on Vercel + Render (Mock & Gemini analysis, 8/8 manual QA checks). *Note: Round 3 additions above have been verified locally and via automated tests; redeploying updated frontend/backend builds updates the live URLs.*
+| Check | Scope & Condition | Last Recorded Result |
+| :--- | :--- | :--- |
+| **Backend Automated Suite** (`pytest -v`) | API contracts, grounding & multi-quote validation, bounded retry, rate limiting, scope comparison, multilingual analysis, and project templates (**Gemini tests use mocked SDK clients**) | **44 / 44 passed** |
+| **Frontend Unit Tests** (`node --test tests/*.mjs`) | Session provider defaults, template/language option lists, brief & scope report export helpers | **6 / 6 passed** |
+| **Frontend Production Build** (`npm run build`) | Full Vite bundle verification | **Passed** |
+| **Live Gemini Manual Test** | Separate manual verification against the live Google Gemini API in the local environment (`gemini-3.1-flash-lite`) | **Passed** |
+
+*Note: Automated tests mock external Gemini SDK calls so CI and local runs require no paid API credits. Live Gemini behavior was verified separately via manual local testing.*
 
 ---
 
-## Security and Privacy Considerations
+## Security and Privacy
 
-- **Server-Side API Credentials:** `GEMINI_API_KEY` is stored solely on the backend and is never sent to the frontend, exposed in `/api/health`, or included in error payloads.
-- **Git Secret Exclusion:** `.gitignore` excludes `.env`, `backend/.env`, and `frontend/.env` from version control.
-- **Secret-Safe Logging:** `backend/app/core/logging.py` emits single-line JSON logs while redacting `api_key`, `authorization`, `x-goog-api-key`, `AIza...` tokens, and `Bearer` credentials.
-- **Request & Traffic Protection:** `AnalyzeRequest` enforces `5–5,000` character limits and strict `mock`/`gemini` provider literals. `GeminiTrafficGuard` applies bounded concurrency (`GEMINI_MAX_CONCURRENT_REQUESTS`) and sliding-window rate limiting (`GEMINI_RATE_LIMIT_REQUESTS` per `GEMINI_RATE_LIMIT_WINDOW_SECONDS`) to protect the shared backend key.
-- **No Silent Fallback & Grounding Checks:** Live Gemini errors never silently return mock results, and `grounding_validator.py` verifies exact verbatim quotes before returning confirmed items.
-- **External AI Data Handling Notice:** Choosing **Mock Analysis** executes locally on the backend without calling any external AI service. Choosing **Google Gemini** sends the submitted request text to Google's Gemini API for processing under Google's current free-tier API terms; users should remove confidential, personal, or NDA-restricted client information before submitting requests to Live AI. BriefReady is a hackathon MVP and does not claim enterprise compliance certifications.
+- **Backend-Only Credentials:** `GEMINI_API_KEY` lives exclusively on the backend and is excluded from frontend bundles, `/api/health`, and HTTP error details.
+- **Secret-Redacting Structured Logs:** `backend/app/core/logging.py` outputs JSON logs while redacting `api_key`, `authorization`, `x-goog-api-key`, `AIza...` keys, and `Bearer` tokens.
+- **Prompt-Injection Defense:** Client text is wrapped inside explicit delimiters (`<client_request>`, `<original_request>`, `<updated_request>`) with system rules treating client input strictly as untrusted data.
+- **External AI Data Notice:** Running **Mock Analysis** keeps all text on the backend with zero third-party AI calls. Selecting **Google Gemini** transmits submitted request text to Google's Gemini API under Google's applicable API terms; avoid submitting confidential or NDA-restricted client material unless permitted.
 
 ---
 
 ## Known Limitations
 
-- **Gemini Free-Tier Quotas:** Shared live AI requests are subject to Google Gemini free-tier rate limits, daily request quotas, and occasional upstream demand spikes (`503 UNAVAILABLE`).
-- **Render Free-Tier Cold Starts:** The Render backend may sleep after periods of inactivity, introducing a startup delay on the first request after idle periods.
-- **Per-Process In-Memory Limiter:** `GeminiTrafficGuard` stores concurrency and rate-limit state in memory per worker process; multi-worker deployments do not share rate-limit counters without an external store such as Redis.
-- **Browser-Local Persistence Only:** Drafts persist in browser `localStorage` and session provider choices in `sessionStorage`; there are no user accounts, server-side database, or cross-device sync.
-- **Human Review Required:** Live AI output quality varies with input clarity, and deterministic brief sanitization conservatively falls back to `To be confirmed` when phrasing does not match explicit evidence patterns. Users must review and edit every generated brief before relying on it.
-- **Logo Filename on Disk:** The official logo asset in `frontend/public/` is stored as `briefready-logo.webp.png` (PNG image payload) and referenced directly by `index.html` and `Header.jsx`.
+- **Gemini Free-Tier Quotas:** Shared live AI usage is bounded by Google Gemini free-tier rate limits and upstream availability (`429` / `503`).
+- **Render Cold Starts:** Free-tier hosting spins down after inactivity, causing an initial wake-up delay on the first request.
+- **In-Memory Rate Limiting:** `GeminiTrafficGuard` tracks concurrency and request windows per backend worker process; multi-worker horizontal scaling would require a shared store such as Redis.
+- **Browser-Local Storage Only:** Drafts, preferences, and scope comparison history reside in browser `localStorage`/`sessionStorage`; there is no authentication, server database, or cross-device sync.
+- **Human Review Still Required:** Generated briefs remain draft starting points. Users should always verify requirements and open questions before committing timelines or pricing.
 
 ---
 
-## Round 3 Implemented Upgrades
+## Future Improvements
 
-All three promised Round 3 improvements are now implemented in the codebase:
+The following capabilities are planned future directions and are **not yet implemented**:
 
-1. **Smart Scope-Change Detection (`POST /api/scope/compare`, `ScopeComparison.jsx`):** Compares original and updated requests to highlight Added, Modified, Removed, and Uncertain changes with exact evidence quotes, priority tags, session history, and copyable reports while preventing paraphrase false positives.
-2. **Multilingual Requirement Analysis (`language_service.py`, Request/Output Language controls):** Supports auto-detection plus English, Hindi, Telugu, Spanish, French, and mixed-language inputs while keeping source quotes verbatim and untranslated.
-3. **Project-Specific Brief Templates (`GET /api/templates`, `template_registry.py`, `ProjectBrief.jsx`):** Supports auto-suggested and manually switchable domain briefs for **Website Development**, **Mobile Application**, **E-commerce Platform**, and **AI/ML Project**.
+- **Export to Markdown / PDF / DOCX** directly from the workspace toolbar.
+- **Shared Redis-Backed Rate Limiting** for multi-worker production scaling.
+- **Workspace Version History** with optional authenticated persistence across devices.
+- **Custom User-Defined Brief Templates** beyond the four built-in project categories.
+
+---
+
+## License
+
+No `LICENSE` file is currently present in this repository. All rights remain reserved by the repository author until an open-source license file is added.
