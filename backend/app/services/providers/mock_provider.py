@@ -36,8 +36,10 @@ class MockAnalysisProvider(BaseAnalysisProvider):
         input_language: str = "auto",
         output_language: str = "en",
         project_type: str = "auto",
+        grounding_feedback: str | None = None,
     ) -> AnalysisDraft:
         """Generate an AnalysisDraft using the deterministic mock engine."""
+        _ = grounding_feedback
         mock_result = generate_mock_analysis(
             request_text,
             input_language=input_language,
@@ -57,6 +59,7 @@ class MockAnalysisProvider(BaseAnalysisProvider):
                     title=item.title,
                     explanation=item.explanation,
                     original_quote=item.original_quote,
+                    evidence_quotes=item.evidence_quotes or [item.original_quote],
                 )
                 for item in mock_result.confirmed_requirements
             ],

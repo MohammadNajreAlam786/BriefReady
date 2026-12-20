@@ -116,6 +116,7 @@ class GeminiAnalysisProvider(BaseAnalysisProvider):
         input_language: str = "auto",
         output_language: str = "en",
         project_type: str = "auto",
+        grounding_feedback: str | None = None,
     ) -> AnalysisDraft:
         """Call Gemini API asynchronously with Pydantic structured output."""
         lang_info = detect_language(request_text, requested_input=input_language)
@@ -138,7 +139,9 @@ class GeminiAnalysisProvider(BaseAnalysisProvider):
         return await self._call_gemini_structured(
             schema_cls=AnalysisDraft,
             system_instruction=system_instruction,
-            user_prompt=build_user_prompt(request_text),
+            user_prompt=build_user_prompt(
+                request_text, grounding_feedback=grounding_feedback
+            ),
             request_length=len(request_text),
         )
 

@@ -11,6 +11,7 @@ class ConfirmedRequirement(BaseModel):
     title: str
     explanation: str
     original_quote: str
+    evidence_quotes: list[str] = Field(default_factory=list)
     evidence_indicator: str = "Explicitly stated in request"
 
 

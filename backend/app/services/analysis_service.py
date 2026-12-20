@@ -1,5 +1,7 @@
 """Analysis service orchestrating per-request provider selection and shared grounding."""
 
+import contextlib
+import inspect
 import logging
 import time
 from app.core.config import DEFAULT_PROVIDER, Settings, get_settings
@@ -12,6 +14,7 @@ from app.services.providers.base import (
     ProviderExecutionError,
     ProviderQuotaError,
     StructuredOutputParseError,
+    build_grounding_retry_feedback,
 )
 from app.services.providers.gemini_provider import GeminiAnalysisProvider
 from app.services.providers.mock_provider import MockAnalysisProvider
@@ -90,10 +93,11 @@ class AnalysisService:
         provider: BaseAnalysisProvider,
         started_at: float,
         coro_factory,
+        use_guard: bool = True,
     ):
         """Execute provider invocation with traffic guard and unified structured error logging."""
         try:
-            if provider.is_mock:
+            if provider.is_mock or not use_guard:
                 return await coro_factory()
             guard = self._get_traffic_guard()
             async with guard.limit():
@@ -138,6 +142,14 @@ class AnalysisService:
             )
             raise
 
+    @staticmethod
+    def _supports_grounding_feedback(provider: BaseAnalysisProvider) -> bool:
+        try:
+            params = inspect.signature(provider.generate_draft).parameters
+            return "grounding_feedback" in params
+        except (TypeError, ValueError):
+            return False
+
     async def analyze_request(
         self,
         request_text: str,
@@ -146,54 +158,140 @@ class AnalysisService:
         output_language: str = "en",
         project_type: str = "auto",
     ) -> AnalyzeResponse:
-        """Analyze a client request using the explicitly selected provider."""
+        """Analyze a client request with one bounded grounding-correction retry for live AI."""
         started_at = time.perf_counter()
         provider = self._resolve_provider(provider_name)
         provider.validate_config()
 
-        def _call_provider_draft():
+        def _call_provider_draft(feedback: str | None = None):
             if (
-                input_language == "auto"
+                feedback is None
+                and input_language == "auto"
                 and output_language == "en"
                 and project_type == "auto"
             ):
                 return provider.generate_draft(request_text)
+            if feedback is None:
+                return provider.generate_draft(
+                    request_text,
+                    input_language=input_language,
+                    output_language=output_language,
+                    project_type=project_type,
+                )
             return provider.generate_draft(
                 request_text,
                 input_language=input_language,
                 output_language=output_language,
                 project_type=project_type,
+                grounding_feedback=feedback,
             )
 
-        draft = await self._run_guarded_provider_call(
-            provider,
-            started_at,
-            _call_provider_draft,
-        )
+        async with contextlib.AsyncExitStack() as stack:
+            if not provider.is_mock:
+                guard = self._get_traffic_guard()
+                try:
+                    await stack.enter_async_context(guard.limit())
+                except ProviderQuotaError as exc:
+                    duration_ms = round((time.perf_counter() - started_at) * 1000, 2)
+                    log_event(
+                        logger,
+                        logging.WARNING,
+                        "analysis_quota_or_rate_limited",
+                        provider=provider.provider_name,
+                        model=provider.model_name,
+                        duration_ms=duration_ms,
+                        error_category="provider_quota_error",
+                        error_message=str(exc),
+                    )
+                    raise
 
-        try:
-            result = validate_and_normalize_draft(
-                draft=draft,
-                original_request=request_text,
-                provider_name=provider.provider_name,
-                is_mock=provider.is_mock,
-                input_language=input_language,
-                output_language=output_language,
-                project_type=project_type,
+            draft = await self._run_guarded_provider_call(
+                provider,
+                started_at,
+                lambda: _call_provider_draft(None),
+                use_guard=False,
             )
-        except EvidenceValidationError as exc:
-            duration_ms = round((time.perf_counter() - started_at) * 1000, 2)
-            log_event(
-                logger,
-                logging.WARNING,
-                "analysis_grounding_failed",
-                provider=provider.provider_name,
-                model=provider.model_name,
-                duration_ms=duration_ms,
-                error_category="evidence_validation_error",
-                error_message=str(exc),
-            )
-            raise
+
+            retry_attempted = False
+            try:
+                result = validate_and_normalize_draft(
+                    draft=draft,
+                    original_request=request_text,
+                    provider_name=provider.provider_name,
+                    is_mock=provider.is_mock,
+                    input_language=input_language,
+                    output_language=output_language,
+                    project_type=project_type,
+                )
+            except EvidenceValidationError as first_exc:
+                if provider.is_mock or not self._supports_grounding_feedback(provider):
+                    duration_ms = round((time.perf_counter() - started_at) * 1000, 2)
+                    log_event(
+                        logger,
+                        logging.WARNING,
+                        "analysis_grounding_failed",
+                        provider=provider.provider_name,
+                        model=provider.model_name,
+                        duration_ms=duration_ms,
+                        error_category="evidence_validation_error",
+                        error_message=str(first_exc),
+                        retry_attempted=False,
+                    )
+                    raise
+
+                retry_attempted = True
+                log_event(
+                    logger,
+                    logging.WARNING,
+                    "analysis_grounding_retry_started",
+                    provider=provider.provider_name,
+                    model=provider.model_name,
+                    duration_ms=round((time.perf_counter() - started_at) * 1000, 2),
+                    error_category="evidence_validation_error",
+                    error_message=str(first_exc),
+                    attempt=2,
+                )
+
+                feedback = build_grounding_retry_feedback(str(first_exc))
+                retry_draft = await self._run_guarded_provider_call(
+                    provider,
+                    started_at,
+                    lambda: _call_provider_draft(feedback),
+                    use_guard=False,
+                )
+
+                try:
+                    result = validate_and_normalize_draft(
+                        draft=retry_draft,
+                        original_request=request_text,
+                        provider_name=provider.provider_name,
+                        is_mock=provider.is_mock,
+                        input_language=input_language,
+                        output_language=output_language,
+                        project_type=project_type,
+                    )
+                    log_event(
+                        logger,
+                        logging.INFO,
+                        "analysis_grounding_retry_succeeded",
+                        provider=provider.provider_name,
+                        model=provider.model_name,
+                        duration_ms=round((time.perf_counter() - started_at) * 1000, 2),
+                    )
+                except EvidenceValidationError as retry_exc:
+                    duration_ms = round((time.perf_counter() - started_at) * 1000, 2)
+                    log_event(
+                        logger,
+                        logging.WARNING,
+                        "analysis_grounding_failed",
+                        provider=provider.provider_name,
+                        model=provider.model_name,
+                        duration_ms=duration_ms,
+                        error_category="evidence_validation_error",
+                        error_message=str(retry_exc),
+                        retry_attempted=True,
+                    )
+                    raise
 
         duration_ms = round((time.perf_counter() - started_at) * 1000, 2)
         log_event(
@@ -203,6 +301,7 @@ class AnalysisService:
             provider=provider.provider_name,
             model=provider.model_name,
             duration_ms=duration_ms,
+            retry_attempted=retry_attempted,
             confirmed_count=len(result.confirmed_requirements),
             unclear_count=len(result.unclear_requirements),
             missing_count=len(result.missing_information),

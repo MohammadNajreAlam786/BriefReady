@@ -18,7 +18,17 @@ class ConfirmedRequirementDraft(BaseModel):
     original_quote: str = Field(
         ...,
         min_length=1,
-        description="Exact verbatim substring copied from the original client request.",
+        description=(
+            "Single exact contiguous verbatim substring copied from the original client request. "
+            "Never merge separate sentences with '...' or paraphrase."
+        ),
+    )
+    evidence_quotes: list[str] = Field(
+        default_factory=list,
+        description=(
+            "Optional list of separate exact contiguous verbatim substrings from the client request "
+            "when a requirement is supported by multiple statements."
+        ),
     )
 
 

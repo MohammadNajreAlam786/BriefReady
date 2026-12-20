@@ -59,14 +59,31 @@ export default function ConfirmedRequirements({ items = [] }) {
                   className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-600"
                   aria-hidden="true"
                 />
-                <span>
-                  <span className="font-medium text-slate-500">
-                    Original quote:{" "}
-                  </span>
-                  <span className="font-mono text-slate-900">
-                    &ldquo;{item.original_quote}&rdquo;
-                  </span>
-                </span>
+                <div className="space-y-1">
+                  <div>
+                    <span className="font-medium text-slate-500">
+                      Original quote:{" "}
+                    </span>
+                    <span className="font-mono text-slate-900">
+                      &ldquo;{item.original_quote}&rdquo;
+                    </span>
+                  </div>
+                  {Array.isArray(item.evidence_quotes) &&
+                    item.evidence_quotes.length > 1 && (
+                      <div className="space-y-0.5 border-t border-emerald-100 pt-1">
+                        {item.evidence_quotes.slice(1).map((extraQuote, qIdx) => (
+                          <div key={qIdx}>
+                            <span className="font-medium text-slate-500">
+                              Supporting quote {qIdx + 2}:{" "}
+                            </span>
+                            <span className="font-mono text-slate-900">
+                              &ldquo;{extraQuote}&rdquo;
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                </div>
               </div>
             </li>
           ))}

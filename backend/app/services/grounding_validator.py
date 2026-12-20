@@ -150,6 +150,59 @@ def _is_tbc_value(cleaned: str) -> bool:
     return any(low == tbc.lower() for tbc in LOCALIZED_TBC.values())
 
 
+def _unwrap_outer_delimiters(text: str) -> str:
+    """Strip outer quote/backtick pairs or leading list bullet markers if present."""
+    candidate = text.strip()
+    quote_pairs = [('"', '"'), ("'", "'"), ("“", "”"), ("‘", "’"), ("`", "`")]
+    changed = True
+    while changed and len(candidate) >= 2:
+        changed = False
+        for left, right in quote_pairs:
+            if candidate.startswith(left) and candidate.endswith(right):
+                candidate = candidate[len(left) : -len(right)].strip()
+                changed = True
+                break
+    for prefix in ("- ", "* ", "• "):
+        if candidate.startswith(prefix) and len(candidate) > len(prefix):
+            candidate = candidate[len(prefix) :].strip()
+    return candidate
+
+
+def _extract_exact_contiguous_quote(raw_quote: str, original_request: str) -> str | None:
+    """Resolve `raw_quote` to an exact contiguous substring of `original_request`.
+
+    Permits only safe outer quote/bullet unwrapping and whitespace/line-ending
+    alignment returning the literal slice from `original_request`. Rejects
+    ellipses/stitched statements, paraphrases, translations, and inventions.
+    """
+    stripped = (raw_quote or "").strip()
+    if not stripped:
+        return None
+    if stripped in original_request:
+        return stripped
+
+    unwrapped = _unwrap_outer_delimiters(stripped)
+    if not unwrapped:
+        return None
+    if unwrapped in original_request:
+        return unwrapped
+
+    # Never accept stitched multi-clause quotes containing ellipses
+    if "..." in unwrapped or "…" in unwrapped:
+        return None
+
+    parts = unwrapped.split()
+    if not parts:
+        return None
+
+    whitespace_aligned_pattern = r"\s+".join(re.escape(part) for part in parts)
+    match = re.search(whitespace_aligned_pattern, original_request)
+    if match:
+        return original_request[match.start() : match.end()]
+
+    return None
+
+
 def _sanitize_brief_field(
     value: str,
     original_request_lower: str,
@@ -206,7 +259,6 @@ def validate_and_normalize_draft(
     confirmed_quotes_lower: set[str] = set()
 
     for item in draft.confirmed_requirements:
-        quote = item.original_quote.strip()
         title = item.title.strip()
         explanation = item.explanation.strip()
 
@@ -215,31 +267,60 @@ def validate_and_normalize_draft(
                 "Confirmed requirement is missing a valid title or explanation."
             )
 
-        if not quote or quote not in original_request:
+        primary_quote = _extract_exact_contiguous_quote(
+            item.original_quote, original_request
+        )
+        if not primary_quote:
             raise EvidenceValidationError(
                 f"Confirmed requirement '{title}' failed exact evidence verification against the original request."
             )
 
-        if quote.lower() in VAGUE_CONFIRMED_PHRASES or title.lower() in VAGUE_CONFIRMED_PHRASES:
+        validated_quotes: list[str] = [primary_quote]
+        seen_quotes: set[str] = {primary_quote}
+
+        for extra_raw in getattr(item, "evidence_quotes", []) or []:
+            if not (extra_raw or "").strip():
+                continue
+            extra_exact = _extract_exact_contiguous_quote(extra_raw, original_request)
+            if not extra_exact:
+                raise EvidenceValidationError(
+                    f"Confirmed requirement '{title}' failed exact evidence verification on multi-quote entry."
+                )
+            if extra_exact not in seen_quotes:
+                seen_quotes.add(extra_exact)
+                validated_quotes.append(extra_exact)
+
+        for vq in validated_quotes:
+            if vq.lower() in VAGUE_CONFIRMED_PHRASES:
+                raise EvidenceValidationError(
+                    f"Ambiguous wording '{vq}' cannot be classified as a confirmed requirement."
+                )
+        if title.lower() in VAGUE_CONFIRMED_PHRASES:
             raise EvidenceValidationError(
-                f"Ambiguous wording '{quote}' cannot be classified as a confirmed requirement."
+                f"Ambiguous wording '{primary_quote}' cannot be classified as a confirmed requirement."
             )
 
-        confirmed_quotes_lower.add(quote.lower())
+        for vq in validated_quotes:
+            confirmed_quotes_lower.add(vq.lower())
+
         confirmed_items.append(
             ConfirmedRequirement(
                 id=f"conf-{len(confirmed_items) + 1}",
                 title=title,
                 explanation=explanation,
-                original_quote=quote,
-                evidence_indicator="Exact phrase matched in request",
+                original_quote=validated_quotes[0],
+                evidence_quotes=validated_quotes,
+                evidence_indicator=(
+                    f"{len(validated_quotes)} exact phrases matched in request"
+                    if len(validated_quotes) > 1
+                    else "Exact phrase matched in request"
+                ),
             )
         )
 
     # 2. Validate unclear requirements: exact substring wording required & distinct from confirmed
     unclear_items: list[UnclearRequirement] = []
     for item in draft.unclear_requirements:
-        wording = item.original_wording.strip()
         requirement = item.requirement.strip()
         why_needed = item.why_clarification_needed.strip()
 
@@ -248,7 +329,8 @@ def validate_and_normalize_draft(
                 "Unclear requirement is missing a label or clarification explanation."
             )
 
-        if not wording or wording not in original_request:
+        wording = _extract_exact_contiguous_quote(item.original_wording, original_request)
+        if not wording:
             raise EvidenceValidationError(
                 f"Unclear requirement '{requirement}' failed exact wording verification against the original request."
             )

@@ -206,6 +206,7 @@ BriefReady/
 │   │   └── main.py                        # FastAPI app & CORS configuration
 │   ├── tests/
 │   │   ├── test_api.py                    # Core API integration & regression suite
+│   │   ├── test_grounding_regression.py   # Multi-quote, retry & multilingual grounding regression suite
 │   │   ├── test_providers.py              # Mocked Gemini, safety, grounding & logging suite
 │   │   └── test_round3.py                 # Scope detection, multilingual & template test suite
 │   ├── .env.example
@@ -492,7 +493,7 @@ npm run build
 
 ### Verified Local & Previous Production Checks
 
-- **Backend Automated Tests (`python -m pytest -v`):** **37 / 37 passed** (9 core API/regression + 15 mocked Gemini/provider/safety + 13 Round 3 scope/multilingual/template tests).
+- **Backend Automated Tests (`python -m pytest -v`):** **44 / 44 passed** (9 core API/regression + 15 mocked Gemini/provider/safety + 13 Round 3 scope/multilingual/template + 7 grounding regression tests).
 - **Frontend Unit Tests (`node --test tests/*.mjs`):** **6 / 6 passed** (session provider selection + Round 3 export/template/scope helpers).
 - **Frontend Production Build (`npm run build`):** Passed cleanly (`vite build`).
 - **Round 2 Live Deployment Baseline:** Previously verified on Vercel + Render (Mock & Gemini analysis, 8/8 manual QA checks). *Note: Round 3 additions above have been verified locally and via automated tests; redeploying updated frontend/backend builds updates the live URLs.*
