@@ -92,6 +92,30 @@ Generates an editable nine-section brief where any field without explicit suppor
 8. Responsibilities
 9. Acceptance Criteria
 
+### Smart Scope-Change Detection
+- Dedicated **Scope Detection** workspace tab to compare an **Original Client Request** against an **Updated Client Request** (including loading the current analysis request directly).
+- Identifies four structured change categories with **High**, **Medium**, and **Low** priorities:
+  - **Added Requirements** (present only in the updated request).
+  - **Modified Requirements** (genuine scope, quantity, timeline, budget, or platform changes — paraphrases and synonyms are protected against false positives).
+  - **Removed Requirements** (present in the original request but dropped from the revision).
+  - **Uncertain Changes** (ambiguous wording edits flagged without fabricating functional changes).
+- Displays overall scope impact (`None`, `Low`, `Medium`, `High`), side-by-side comparisons, exact verbatim evidence quotes, a copyable **Scope Change Report**, and **LocalStorage Session Comparison History**.
+- Identical requests short-circuit cleanly with `No concrete scope changes detected` without unnecessary AI API calls.
+
+### Multilingual Requirement Analysis
+- Input language selector supporting **Auto-detect**, **English**, **Hindi**, **Telugu**, **Spanish**, and **French**, including **mixed-language** requests (e.g., Devanagari Hindi or Telugu combined with English feature terms).
+- Output language selector supporting **English** or **Match Request Language**, returning detected/output language metadata (`language_metadata`).
+- Preserves exact **untranslated verbatim quotes** (`original_quote` / `original_wording`) directly from the source request regardless of the selected brief output language.
+
+### Project-Specific Brief Templates
+- Four domain-specialized brief templates selectable manually or auto-suggested from request wording (`GET /api/templates` & `project_type` option):
+  1. **Website Development** (13 fields: Project overview through Open questions).
+  2. **Mobile Application** (14 fields including Target platform, User roles, Authentication, Notifications).
+  3. **E-commerce Platform** (15 fields including Catalog, Cart and checkout, Payment integration, Inventory, Admin dashboard, Shipping, Security).
+  4. **AI/ML Project** (15 fields including Problem statement, Input data, Expected outputs, AI/ML functionality, Model & dataset requirements, Evaluation metrics, API & deployment).
+- Interactive template switcher directly inside the generated brief header allows regenerating the brief for another category without losing the original request.
+- Every template field tracks editable text and status (**`Confirmed`**, **`Unclear`**, **`To be confirmed`**), defaulting unsupported fields to `To be confirmed`.
+
 ### Deliverables Checklist
 - Interactive completion checkboxes with a live progress bar (`X of Y completed`).
 - Add new checklist items, edit existing items inline, and delete items.
@@ -136,16 +160,17 @@ BriefReady separates presentation, request orchestration, AI provider adapters, 
 ```mermaid
 flowchart TD
     User["User (Browser)"] --> Frontend["Vercel Frontend (React + Vite + Tailwind CSS)"]
-    Frontend -->|"POST /api/analyze (request_text, provider)"| API["Render Backend (FastAPI + Pydantic)"]
+    Frontend -->|"POST /api/analyze (request, provider, language, template)"| API["Render Backend (FastAPI + Pydantic)"]
+    Frontend -->|"POST /api/scope/compare & GET /api/templates"| API
     API --> Factory["Provider Factory (Strict Request Selection)"]
-    Factory -->|"provider = mock (default)"| Mock["MockAnalysisProvider"]
+    Factory -->|"provider = mock (default)"| Mock["MockAnalysisProvider & Scope Engine"]
     Factory -->|"provider = gemini"| Guard["GeminiTrafficGuard (Concurrency + Rate Limit)"]
     Guard --> Gemini["GeminiAnalysisProvider (google-genai SDK)"]
-    Mock --> Draft["Shared AnalysisDraft Schema (No Model IDs)"]
+    Mock --> Draft["Shared AnalysisDraft / ScopeCompareDraft Schemas"]
     Gemini --> Draft
-    Draft --> Validator["Shared Grounding Validator (Exact Quotes, Brief Sanitization, Backend IDs)"]
-    Validator --> Response["Validated AnalyzeResponse JSON"]
-    Response --> Workspace["Editable BriefReady Workspace (LocalStorage Drafts)"]
+    Draft --> Validator["Shared Grounding Validators (Exact Quotes, Template/Brief Sanitization, Backend IDs)"]
+    Validator --> Response["Validated AnalyzeResponse / ScopeCompareResponse JSON"]
+    Response --> Workspace["BriefReady Workspace (Editable Templates, Multilingual Briefs, Scope History)"]
 ```
 
 ---
@@ -157,28 +182,32 @@ BriefReady/
 ├── backend/
 │   ├── app/
 │   │   ├── api/
-│   │   │   └── routes.py                  # GET /, GET /api/health, POST /api/analyze
+│   │   │   └── routes.py                  # GET /, /api/health, /api/templates, POST /api/analyze & /api/scope/compare
 │   │   ├── core/
 │   │   │   ├── config.py                  # Environment settings & limits
 │   │   │   └── logging.py                 # Secret-redacting JSON structured logging
 │   │   ├── schemas/
-│   │   │   ├── analysis_draft.py          # Shared internal draft schema (ID-free)
-│   │   │   ├── request.py                 # AnalyzeRequest validation (text + provider)
-│   │   │   └── response.py                # AnalyzeResponse, HealthResponse, ProviderAvailability
+│   │   │   ├── analysis_draft.py          # Shared internal draft schemas (AnalysisDraft, ScopeCompareDraft)
+│   │   │   ├── request.py                 # AnalyzeRequest & ScopeCompareRequest validation
+│   │   │   └── response.py                # AnalyzeResponse, ScopeCompareResponse, TemplatesListResponse, HealthResponse
 │   │   ├── services/
 │   │   │   ├── providers/
-│   │   │   │   ├── base.py                # BaseAnalysisProvider, exceptions, safe prompt builder
+│   │   │   │   ├── base.py                # BaseAnalysisProvider, exceptions, multilingual/scope prompt builders
 │   │   │   │   ├── gemini_provider.py     # Official google-genai async structured output adapter
-│   │   │   │   ├── mock_provider.py       # Deterministic mock adapter
+│   │   │   │   ├── mock_provider.py       # Deterministic mock analysis & scope adapter
 │   │   │   │   └── provider_factory.py    # Explicit per-request provider selection
-│   │   │   ├── analysis_service.py        # Orchestration & health status reporting
-│   │   │   ├── grounding_validator.py     # Exact quote checks, brief grounding & sequential IDs
-│   │   │   ├── mock_analysis.py           # Deterministic mock extraction logic
-│   │   │   └── rate_limiter.py            # Shared Gemini concurrency & sliding-window guard
+│   │   │   ├── analysis_service.py        # Orchestration, traffic guard & health reporting
+│   │   │   ├── grounding_validator.py     # Exact quote checks, template/brief grounding & sequential IDs
+│   │   │   ├── language_service.py        # Language detection, mixed-language checks & localized phrasing
+│   │   │   ├── mock_analysis.py           # Deterministic multilingual mock extraction logic
+│   │   │   ├── rate_limiter.py            # Shared Gemini concurrency & sliding-window guard
+│   │   │   ├── scope_service.py           # Scope-change comparison engine & grounding validator
+│   │   │   └── template_registry.py       # 4 project brief templates & auto-suggestion engine
 │   │   └── main.py                        # FastAPI app & CORS configuration
 │   ├── tests/
 │   │   ├── test_api.py                    # Core API integration & regression suite
-│   │   └── test_providers.py              # Mocked Gemini, safety, grounding & logging suite
+│   │   ├── test_providers.py              # Mocked Gemini, safety, grounding & logging suite
+│   │   └── test_round3.py                 # Scope detection, multilingual & template test suite
 │   ├── .env.example
 │   └── requirements.txt
 ├── frontend/
@@ -192,25 +221,27 @@ BriefReady/
 │   │   │   ├── ExampleRequests.jsx
 │   │   │   ├── Header.jsx
 │   │   │   ├── MissingInformation.jsx
-│   │   │   ├── ProjectBrief.jsx
-│   │   │   ├── RequestInput.jsx
+│   │   │   ├── ProjectBrief.jsx           # Template-aware editable brief + switcher
+│   │   │   ├── RequestInput.jsx           # Request input, language/template controls & provider selector
+│   │   │   ├── ScopeComparison.jsx        # Smart scope-change comparison workspace & history
 │   │   │   ├── SummaryCards.jsx
 │   │   │   └── UnclearRequirements.jsx
 │   │   ├── hooks/
-│   │   │   ├── useLocalStorageDraft.js    # Persistent browser draft state
+│   │   │   ├── useLocalStorageDraft.js    # Persistent draft, preferences & scope history state
 │   │   │   └── useSessionProvider.js      # Session-scoped provider selection (defaults to mock)
 │   │   ├── pages/
-│   │   │   └── Workspace.jsx              # Main application workspace
+│   │   │   └── Workspace.jsx              # Main application workspace & tab coordinator
 │   │   ├── services/
-│   │   │   └── api.js                     # Timeout-aware API client & response validator
+│   │   │   └── api.js                     # Timeout-aware API client & response validators
 │   │   ├── utils/
-│   │   │   ├── formatters.js              # Copy/export formatters & example requests
+│   │   │   ├── formatters.js              # Copy/export formatters, language/template options & examples
 │   │   │   └── providerSelection.js       # Provider option metadata & session helpers
 │   │   ├── App.jsx
 │   │   ├── index.css
 │   │   └── main.jsx
 │   ├── tests/
-│   │   └── providerSelection.test.mjs     # Node.js unit tests for provider selection
+│   │   ├── providerSelection.test.mjs     # Node.js unit tests for provider selection
+│   │   └── round3Helpers.test.mjs         # Node.js unit tests for Round 3 exports & options
 │   ├── .env.example
 │   ├── index.html
 │   ├── package.json
@@ -273,14 +304,20 @@ Returns backend health, internal diagnostic version/stage metadata, default prov
 }
 ```
 
-### `POST /api/analyze`
-Analyzes a client project request using the explicitly selected provider (`mock` or `gemini`). If `provider` is omitted by older clients, the backend defaults to **`mock`**.
+### `GET /api/templates`
+Returns the catalog of all supported project-specific brief templates (`website`, `mobile`, `ecommerce`, `ai_ml`) along with their ordered field keys and labels.
 
-**Request body (Mock):**
+### `POST /api/analyze`
+Analyzes a client project request using the explicitly selected provider (`mock` or `gemini`), optional language settings (`input_language`: `auto|en|hi|te|es|fr`, `output_language`: `en|original|hi|te|es|fr`), and optional project template (`project_type`: `auto|website|mobile|ecommerce|ai_ml`). If omitted, `provider` defaults to **`mock`**, `input_language` defaults to **`auto`**, `output_language` defaults to **`en`**, and `project_type` defaults to **`auto`**.
+
+**Request body (Mock with multilingual & template settings):**
 ```json
 {
   "request_text": "Build a restaurant website with a homepage, menu page, online booking and contact form.",
-  "provider": "mock"
+  "provider": "mock",
+  "input_language": "auto",
+  "output_language": "en",
+  "project_type": "auto"
 }
 ```
 
@@ -288,7 +325,10 @@ Analyzes a client project request using the explicitly selected provider (`mock`
 ```json
 {
   "request_text": "Build a restaurant website with a homepage, menu page, online booking and contact form.",
-  "provider": "gemini"
+  "provider": "gemini",
+  "input_language": "auto",
+  "output_language": "en",
+  "project_type": "auto"
 }
 ```
 
@@ -303,6 +343,11 @@ Analyzes a client project request using the explicitly selected provider (`mock`
 - `project_brief` (`{ project_overview, project_objectives, scope_of_work, deliverables, features, constraints, timeline, responsibilities, acceptance_criteria }`)
 - `deliverables_checklist` (`[{ id, text, completed }]`)
 - `client_questions` (`[{ id, question, priority }]`)
+- `language_metadata` (`{ input_language_requested, detected_language, detected_language_name, is_mixed_language, output_language, output_language_name, detection_method }`)
+- `template_analysis` (`{ selected_template, suggested_template, suggestion_reason, template_label, fields: [{ key, label, value, status }] }`)
+
+### `POST /api/scope/compare`
+Compares an `original_request` (and optional `original_brief`) against an `updated_request` using `mock` or `gemini`, identifying grounded **Added**, **Modified**, **Removed**, and **Uncertain** changes with verbatim quotes, priority labels, and overall scope impact (`None`, `Low`, `Medium`, `High`). Identical requests immediately return a zero-change response without calling Gemini.
 
 **Error status codes:**
 - `422 Unprocessable Entity` — Empty, too-short (`< 5` chars), or over-limit (`> 5,000` chars) `request_text`, or unsupported `provider` value.
@@ -432,20 +477,25 @@ CORS_ORIGINS=https://brief-ready-coral-one.vercel.app
 
 ---
 
-### Live Integration & Manual Production QA
+### Running Automated Tests Locally
 
-- **Local Gemini Integration:** A real Gemini analysis was successfully completed using `gemini-3.1-flash-lite`.
-- **Production Mock Analysis:** Successfully tested using the publicly deployed Vercel frontend and Render backend.
-- **Production Gemini Analysis:** Successfully tested through the deployed website.
-- **Stage 3.1 Manual Production QA — 8 / 8 checks passed:**
-  1. Public website works on desktop and mobile.
-  2. Mock is selected by default in a fresh session.
-  3. Switching from Mock to Gemini works.
-  4. Switching from Gemini to Mock works.
-  5. Gemini errors are handled without Mock fallback.
-  6. Original requests and edits persist correctly after refresh.
-  7. API connectivity remains accurate when Gemini is unavailable.
-  8. No secrets or development-stage labels appear publicly.
+```powershell
+# Backend automated test suite (Mock + Mocked Gemini SDK)
+cd backend
+.\.venv\Scripts\python -m pytest -v
+
+# Frontend unit tests & production bundle build
+cd ..\frontend
+node --test tests/*.mjs
+npm run build
+```
+
+### Verified Local & Previous Production Checks
+
+- **Backend Automated Tests (`python -m pytest -v`):** **37 / 37 passed** (9 core API/regression + 15 mocked Gemini/provider/safety + 13 Round 3 scope/multilingual/template tests).
+- **Frontend Unit Tests (`node --test tests/*.mjs`):** **6 / 6 passed** (session provider selection + Round 3 export/template/scope helpers).
+- **Frontend Production Build (`npm run build`):** Passed cleanly (`vite build`).
+- **Round 2 Live Deployment Baseline:** Previously verified on Vercel + Render (Mock & Gemini analysis, 8/8 manual QA checks). *Note: Round 3 additions above have been verified locally and via automated tests; redeploying updated frontend/backend builds updates the live URLs.*
 
 ---
 
@@ -471,19 +521,10 @@ CORS_ORIGINS=https://brief-ready-coral-one.vercel.app
 
 ---
 
-## Future Roadmap — Round 3
+## Round 3 Implemented Upgrades
 
-The following enhancements are planned for future development and are **not implemented** in the current product:
+All three promised Round 3 improvements are now implemented in the codebase:
 
-### 1. Smart Scope-Change Detection
-Compare updated client messages against an earlier project request or brief version to automatically highlight newly added, modified, or removed requirements before teams absorb hidden scope creep.
-
-### 2. Multilingual Requirement Analysis
-Accept client requests written in multiple languages and generate structured, evidence-grounded project briefs and client questions for international freelancers and distributed teams.
-
-### 3. Project-Specific Brief Templates
-Introduce tailored brief schemas, missing-information checks, and clarification question packs specialized for:
-- Website development
-- Mobile applications
-- E-Commerce platforms
-- AI/ML projects
+1. **Smart Scope-Change Detection (`POST /api/scope/compare`, `ScopeComparison.jsx`):** Compares original and updated requests to highlight Added, Modified, Removed, and Uncertain changes with exact evidence quotes, priority tags, session history, and copyable reports while preventing paraphrase false positives.
+2. **Multilingual Requirement Analysis (`language_service.py`, Request/Output Language controls):** Supports auto-detection plus English, Hindi, Telugu, Spanish, French, and mixed-language inputs while keeping source quotes verbatim and untranslated.
+3. **Project-Specific Brief Templates (`GET /api/templates`, `template_registry.py`, `ProjectBrief.jsx`):** Supports auto-suggested and manually switchable domain briefs for **Website Development**, **Mobile Application**, **E-commerce Platform**, and **AI/ML Project**.

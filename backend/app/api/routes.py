@@ -4,9 +4,15 @@ import logging
 from fastapi import APIRouter, Depends, HTTPException, status
 from app.core.config import Settings, get_settings
 from app.core.logging import get_logger, log_event
-from app.schemas.request import AnalyzeRequest
-from app.schemas.response import AnalyzeResponse, HealthResponse
+from app.schemas.request import AnalyzeRequest, ScopeCompareRequest
+from app.schemas.response import (
+    AnalyzeResponse,
+    HealthResponse,
+    ScopeCompareResponse,
+    TemplatesListResponse,
+)
 from app.services.analysis_service import AnalysisService
+from app.services.template_registry import list_project_templates
 from app.services.providers.base import (
     EvidenceValidationError,
     ProviderConfigurationError,
@@ -45,6 +51,8 @@ def read_root(
         "endpoints": {
             "health": "/api/health",
             "analyze": "/api/analyze",
+            "scope_compare": "/api/scope/compare",
+            "templates": "/api/templates",
             "docs": "/docs",
         },
     }
@@ -72,6 +80,49 @@ def health_check(
     )
 
 
+def _translate_service_error(exc: Exception, fallback_detail: str) -> HTTPException:
+    """Map service and validation domain exceptions cleanly into HTTP responses."""
+    if isinstance(exc, ValueError):
+        log_event(logger, logging.WARNING, "route_request_validation_error", error_message=str(exc))
+        return HTTPException(status_code=status.HTTP_422_UNPROCESSABLE_ENTITY, detail=str(exc))
+    if isinstance(exc, ProviderConfigurationError):
+        log_event(logger, logging.ERROR, "route_provider_configuration_error", error_message=str(exc))
+        return HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE, detail=str(exc))
+    if isinstance(exc, ProviderQuotaError):
+        log_event(logger, logging.WARNING, "route_provider_quota_error", error_message=str(exc))
+        return HTTPException(status_code=status.HTTP_429_TOO_MANY_REQUESTS, detail=str(exc))
+    if isinstance(exc, EvidenceValidationError):
+        log_event(logger, logging.WARNING, "route_evidence_validation_error", error_message=str(exc))
+        return HTTPException(
+            status_code=status.HTTP_502_BAD_GATEWAY,
+            detail="Analysis output failed evidence grounding verification.",
+        )
+    if isinstance(exc, StructuredOutputParseError):
+        log_event(logger, logging.ERROR, "route_structured_output_parse_error", error_message=str(exc))
+        return HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc))
+    if isinstance(exc, ProviderExecutionError):
+        log_event(logger, logging.ERROR, "route_provider_execution_error", error_message=str(exc))
+        return HTTPException(status_code=status.HTTP_502_BAD_GATEWAY, detail=str(exc))
+
+    log_event(
+        logger,
+        logging.ERROR,
+        "route_unexpected_error",
+        error_type=type(exc).__name__,
+        error_message=str(exc),
+    )
+    return HTTPException(
+        status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+        detail=fallback_detail,
+    )
+
+
+@router.get("/api/templates", response_model=TemplatesListResponse, tags=["Templates"])
+def get_project_templates() -> TemplatesListResponse:
+    """Return available project-specific brief templates."""
+    return TemplatesListResponse(templates=list_project_templates())
+
+
 @router.post("/api/analyze", response_model=AnalyzeResponse, tags=["Analysis"])
 async def analyze_request(
     payload: AnalyzeRequest,
@@ -82,82 +133,28 @@ async def analyze_request(
         return await service.analyze_request(
             payload.request_text,
             provider_name=payload.provider,
+            input_language=payload.input_language,
+            output_language=payload.output_language,
+            project_type=payload.project_type,
         )
-    except ValueError as exc:
-        log_event(
-            logger,
-            logging.WARNING,
-            "route_request_validation_error",
-            error_message=str(exc),
-        )
-        raise HTTPException(
-            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
-            detail=str(exc),
-        ) from exc
-    except ProviderConfigurationError as exc:
-        log_event(
-            logger,
-            logging.ERROR,
-            "route_provider_configuration_error",
-            error_message=str(exc),
-        )
-        raise HTTPException(
-            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-            detail=str(exc),
-        ) from exc
-    except ProviderQuotaError as exc:
-        log_event(
-            logger,
-            logging.WARNING,
-            "route_provider_quota_error",
-            error_message=str(exc),
-        )
-        raise HTTPException(
-            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
-            detail=str(exc),
-        ) from exc
-    except EvidenceValidationError as exc:
-        log_event(
-            logger,
-            logging.WARNING,
-            "route_evidence_validation_error",
-            error_message=str(exc),
-        )
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail="Analysis output failed evidence grounding verification.",
-        ) from exc
-    except StructuredOutputParseError as exc:
-        log_event(
-            logger,
-            logging.ERROR,
-            "route_structured_output_parse_error",
-            error_message=str(exc),
-        )
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=str(exc),
-        ) from exc
-    except ProviderExecutionError as exc:
-        log_event(
-            logger,
-            logging.ERROR,
-            "route_provider_execution_error",
-            error_message=str(exc),
-        )
-        raise HTTPException(
-            status_code=status.HTTP_502_BAD_GATEWAY,
-            detail=str(exc),
-        ) from exc
     except Exception as exc:
-        log_event(
-            logger,
-            logging.ERROR,
-            "route_unexpected_error",
-            error_type=type(exc).__name__,
-            error_message=str(exc),
+        raise _translate_service_error(exc, "Failed to process project request analysis.") from exc
+
+
+@router.post("/api/scope/compare", response_model=ScopeCompareResponse, tags=["Scope"])
+async def compare_scope_requests(
+    payload: ScopeCompareRequest,
+    service: AnalysisService = Depends(get_analysis_service),
+) -> ScopeCompareResponse:
+    """Compare original and updated requests to identify grounded scope changes."""
+    try:
+        return await service.compare_scope(
+            original_request=payload.original_request,
+            updated_request=payload.updated_request,
+            provider_name=payload.provider,
+            original_brief=payload.original_brief,
+            input_language=payload.input_language,
+            output_language=payload.output_language,
         )
-        raise HTTPException(
-            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
-            detail="Failed to process project request analysis.",
-        ) from exc
+    except Exception as exc:
+        raise _translate_service_error(exc, "Failed to compare project scope requests.") from exc

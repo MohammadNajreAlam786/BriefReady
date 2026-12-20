@@ -5,6 +5,7 @@ import {
   CheckSquare,
   Copy,
   FileText,
+  Globe,
   Info,
   MessageSquare,
   RotateCcw,
@@ -19,6 +20,7 @@ import MissingInformation from "../components/MissingInformation";
 import ProjectBrief from "../components/ProjectBrief";
 import DeliverablesChecklist from "../components/DeliverablesChecklist";
 import ClientQuestions from "../components/ClientQuestions";
+import ScopeComparison from "../components/ScopeComparison";
 import {
   MAX_REQUEST_LENGTH,
   analyzeProjectRequest,
@@ -39,6 +41,15 @@ export default function Workspace() {
     setRequestText,
     analysis,
     setAnalysis,
+    inputLanguage,
+    setInputLanguage,
+    outputLanguage,
+    setOutputLanguage,
+    projectType,
+    setProjectType,
+    scopeHistory,
+    addScopeHistoryEntry,
+    clearScopeHistory,
     storageWarning,
     setStorageWarning,
     lastSavedAt,
@@ -46,9 +57,11 @@ export default function Workspace() {
   } = useLocalStorageDraft();
   const { selectedProvider, setSelectedProvider } = useSessionProvider();
 
+  const [activeTab, setActiveTab] = useState("analysis");
   const [backendStatus, setBackendStatus] = useState("checking");
   const [geminiStatus, setGeminiStatus] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [isSwitchingTemplate, setIsSwitchingTemplate] = useState(false);
   const [validationError, setValidationError] = useState("");
   const [apiError, setApiError] = useState("");
   const [clipboardError, setClipboardError] = useState("");
@@ -114,6 +127,7 @@ export default function Workspace() {
 
   const handleNewAnalysis = () => {
     clearDraft();
+    setActiveTab("analysis");
     setValidationError("");
     setApiError("");
     setClipboardError("");
@@ -155,7 +169,11 @@ export default function Workspace() {
     setIsLoading(true);
 
     try {
-      const result = await analyzeProjectRequest(trimmed, selectedProvider);
+      const result = await analyzeProjectRequest(trimmed, selectedProvider, {
+        inputLanguage,
+        outputLanguage,
+        projectType,
+      });
       setAnalysis(result);
       setBackendStatus("online");
     } catch (error) {
@@ -170,6 +188,33 @@ export default function Workspace() {
     }
   };
 
+  const handleSwitchTemplate = async (nextCategory) => {
+    setProjectType(nextCategory);
+    const sourceText = (analysis?.original_request || requestText || "").trim();
+    if (sourceText.length < 5) return;
+
+    setApiError("");
+    setIsSwitchingTemplate(true);
+    try {
+      const result = await analyzeProjectRequest(sourceText, selectedProvider, {
+        inputLanguage,
+        outputLanguage,
+        projectType: nextCategory,
+      });
+      setAnalysis(result);
+      setBackendStatus("online");
+    } catch (error) {
+      setApiError(
+        error?.message || "Failed to regenerate project brief with selected template."
+      );
+      if (error?.isNetworkError) {
+        setBackendStatus("offline");
+      }
+    } finally {
+      setIsSwitchingTemplate(false);
+    }
+  };
+
   // Editable state handlers — all copy actions read directly from `analysis`
   const handleUpdateBriefField = (fieldKey, nextValue) => {
     setAnalysis((prev) => {
@@ -179,6 +224,21 @@ export default function Workspace() {
         project_brief: {
           ...prev.project_brief,
           [fieldKey]: nextValue,
+        },
+      };
+    });
+  };
+
+  const handleUpdateTemplateField = (fieldKey, nextValue) => {
+    setAnalysis((prev) => {
+      if (!prev || !prev.template_analysis) return prev;
+      return {
+        ...prev,
+        template_analysis: {
+          ...prev.template_analysis,
+          fields: prev.template_analysis.fields.map((field) =>
+            field.key === fieldKey ? { ...field, value: nextValue } : field
+          ),
         },
       };
     });
@@ -262,6 +322,9 @@ export default function Workspace() {
   return (
     <div className="min-h-screen bg-slate-50 text-slate-900">
       <Header
+        activeTab={activeTab}
+        onSelectTab={setActiveTab}
+        scopeHistoryCount={scopeHistory.length}
         hasResults={Boolean(analysis)}
         backendStatus={backendStatus}
         lastSavedAt={lastSavedAt}
@@ -285,53 +348,6 @@ export default function Workspace() {
           </div>
         )}
 
-        <RequestInput
-          requestText={requestText}
-          onChange={handleTextChange}
-          onClear={handleClearInput}
-          onAnalyze={handleAnalyze}
-          isLoading={isLoading}
-          validationError={validationError}
-          textareaRef={textareaRef}
-          selectedProvider={selectedProvider}
-          onSelectProvider={(nextProvider) => {
-            setSelectedProvider(nextProvider);
-            if (apiError) setApiError("");
-          }}
-          geminiStatus={geminiStatus}
-        />
-
-        <ExampleRequests
-          currentText={requestText}
-          onSelectExample={handleSelectExample}
-        />
-
-        {apiError && (
-          <div
-            role="alert"
-            className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-800"
-          >
-            <div className="flex items-start gap-3">
-              <AlertCircle
-                className="mt-0.5 h-5 w-5 shrink-0 text-rose-600"
-                aria-hidden="true"
-              />
-              <div>
-                <p className="font-semibold">Analysis Request Failed</p>
-                <p className="mt-0.5 text-rose-700">{apiError}</p>
-              </div>
-            </div>
-            <button
-              type="button"
-              onClick={handleAnalyze}
-              disabled={isLoading}
-              className="rounded-lg border border-rose-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100"
-            >
-              Retry Request
-            </button>
-          </div>
-        )}
-
         {clipboardError && (
           <div
             role="alert"
@@ -351,37 +367,124 @@ export default function Workspace() {
           </div>
         )}
 
-        {analysis && (
-          <div className="space-y-6 pt-2">
-            {/* Provider & Grounding Disclosure Banner */}
-            <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-200 bg-indigo-50/70 px-4 py-3.5 text-sm text-indigo-900">
-              <div className="flex items-start gap-2.5">
-                <Info
-                  className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600"
-                  aria-hidden="true"
-                />
-                <div>
-                  <span className="font-semibold">
-                    {analysis.is_mock
-                      ? "Mock / Demo Analysis (Not Live AI): "
-                      : "Google Gemini · Live AI Analysis: "}
-                  </span>
-                  <span className="text-indigo-800">
-                    {analysis.disclaimer ||
-                      "Results come from the selected analysis provider."}
-                  </span>
-                </div>
-              </div>
-              <span
-                className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
-                  analysis.is_mock
-                    ? "border-slate-300 bg-white text-slate-700"
-                    : "border-indigo-300 bg-white text-indigo-700"
-                }`}
+        {activeTab === "scope" ? (
+          <ScopeComparison
+            currentAnalysis={analysis}
+            selectedProvider={selectedProvider}
+            onSelectProvider={setSelectedProvider}
+            geminiStatus={geminiStatus}
+            inputLanguage={inputLanguage}
+            onSelectInputLanguage={setInputLanguage}
+            outputLanguage={outputLanguage}
+            onSelectOutputLanguage={setOutputLanguage}
+            scopeHistory={scopeHistory}
+            onAddHistory={addScopeHistoryEntry}
+            onClearHistory={clearScopeHistory}
+            onCopy={handleCopy}
+            copiedKey={copiedKey}
+            onBackendOnline={() => setBackendStatus("online")}
+            onBackendOffline={() => setBackendStatus("offline")}
+          />
+        ) : (
+          <>
+            <RequestInput
+              requestText={requestText}
+              onChange={handleTextChange}
+              onClear={handleClearInput}
+              onAnalyze={handleAnalyze}
+              isLoading={isLoading}
+              validationError={validationError}
+              textareaRef={textareaRef}
+              selectedProvider={selectedProvider}
+              onSelectProvider={(nextProvider) => {
+                setSelectedProvider(nextProvider);
+                if (apiError) setApiError("");
+              }}
+              geminiStatus={geminiStatus}
+              inputLanguage={inputLanguage}
+              onSelectInputLanguage={setInputLanguage}
+              outputLanguage={outputLanguage}
+              onSelectOutputLanguage={setOutputLanguage}
+              projectType={projectType}
+              onSelectProjectType={setProjectType}
+            />
+
+            <ExampleRequests
+              currentText={requestText}
+              onSelectExample={handleSelectExample}
+            />
+
+            {apiError && (
+              <div
+                role="alert"
+                className="flex flex-wrap items-center justify-between gap-4 rounded-xl border border-rose-200 bg-rose-50 px-5 py-4 text-sm text-rose-800"
               >
-                {analysis.is_mock ? "Mock / Demo" : "Google Gemini · Live AI"}
-              </span>
-            </div>
+                <div className="flex items-start gap-3">
+                  <AlertCircle
+                    className="mt-0.5 h-5 w-5 shrink-0 text-rose-600"
+                    aria-hidden="true"
+                  />
+                  <div>
+                    <p className="font-semibold">Analysis Request Failed</p>
+                    <p className="mt-0.5 text-rose-700">{apiError}</p>
+                  </div>
+                </div>
+                <button
+                  type="button"
+                  onClick={handleAnalyze}
+                  disabled={isLoading}
+                  className="rounded-lg border border-rose-300 bg-white px-3.5 py-1.5 text-xs font-semibold text-rose-700 transition hover:bg-rose-100"
+                >
+                  Retry Request
+                </button>
+              </div>
+            )}
+
+            {analysis && (
+              <div className="space-y-6 pt-2">
+                {/* Provider, Language & Grounding Disclosure Banner */}
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-indigo-200 bg-indigo-50/70 px-4 py-3.5 text-sm text-indigo-900">
+                  <div className="flex items-start gap-2.5">
+                    <Info
+                      className="mt-0.5 h-4 w-4 shrink-0 text-indigo-600"
+                      aria-hidden="true"
+                    />
+                    <div>
+                      <span className="font-semibold">
+                        {analysis.is_mock
+                          ? "Mock / Demo Analysis (Not Live AI): "
+                          : "Google Gemini · Live AI Analysis: "}
+                      </span>
+                      <span className="text-indigo-800">
+                        {analysis.disclaimer ||
+                          "Results come from the selected analysis provider."}
+                      </span>
+                    </div>
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    {analysis.language_metadata && (
+                      <span className="inline-flex items-center gap-1 rounded-full border border-indigo-200 bg-white px-2.5 py-0.5 text-xs font-medium text-indigo-700">
+                        <Globe className="h-3 w-3" aria-hidden="true" />
+                        <span>
+                          {analysis.language_metadata.detected_language_name}
+                          {analysis.language_metadata.is_mixed_language
+                            ? " (Mixed)"
+                            : ""}{" "}
+                          &rarr; {analysis.language_metadata.output_language_name}
+                        </span>
+                      </span>
+                    )}
+                    <span
+                      className={`shrink-0 rounded-full border px-2.5 py-0.5 text-xs font-semibold ${
+                        analysis.is_mock
+                          ? "border-slate-300 bg-white text-slate-700"
+                          : "border-indigo-300 bg-white text-indigo-700"
+                      }`}
+                    >
+                      {analysis.is_mock ? "Mock / Demo" : "Google Gemini · Live AI"}
+                    </span>
+                  </div>
+                </div>
 
             {/* Export & Copy Action Bar */}
             <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-slate-200 bg-white p-4 shadow-xs">
@@ -497,7 +600,11 @@ export default function Workspace() {
 
             <ProjectBrief
               brief={analysis.project_brief}
+              templateAnalysis={analysis.template_analysis}
+              isSwitchingTemplate={isSwitchingTemplate}
+              onSwitchTemplate={handleSwitchTemplate}
               onUpdateField={handleUpdateBriefField}
+              onUpdateTemplateField={handleUpdateTemplateField}
               onCopyBrief={() =>
                 handleCopy("brief", formatCompleteBriefText(analysis))
               }
@@ -540,6 +647,8 @@ export default function Workspace() {
               />
             </div>
           </div>
+        )}
+          </>
         )}
       </main>
 

@@ -13,11 +13,25 @@ from app.schemas.response import (
     ChecklistItem,
     ClientQuestion,
     ConfirmedRequirement,
+    LanguageMetadata,
     MissingInformation,
     ProjectBrief,
+    TemplateBriefResult,
+    TemplateFieldResult,
     UnclearRequirement,
 )
+from app.services.language_service import (
+    LOCALIZED_TBC,
+    detect_language,
+    get_tbc,
+    resolve_output_language,
+)
 from app.services.providers.base import EvidenceValidationError
+from app.services.template_registry import (
+    TEMPLATE_DEFINITIONS,
+    build_grounded_template_fields,
+    suggest_project_template,
+)
 
 TBC = "To be confirmed"
 
@@ -46,6 +60,16 @@ VAGUE_CONFIRMED_PHRASES = {
     "scalable",
     "secure",
     "high performance",
+    "जल्दी",
+    "आकर्षक",
+    "आधुनिक",
+    "त्वरित",
+    "త్వరగా",
+    "ఆకర్షణీయమైన",
+    "rápido",
+    "atractivo",
+    "rapide",
+    "attrayant",
 }
 
 UNGROUNDED_TECH_TERMS = (
@@ -118,26 +142,35 @@ def _contains_ungrounded_tech(field_text: str, original_request_lower: str) -> b
     return False
 
 
+def _is_tbc_value(cleaned: str) -> bool:
+    """Return True when `cleaned` represents an unconfirmed / TBC placeholder."""
+    low = cleaned.lower()
+    if not low or low == TBC.lower():
+        return True
+    return any(low == tbc.lower() for tbc in LOCALIZED_TBC.values())
+
+
 def _sanitize_brief_field(
     value: str,
     original_request_lower: str,
     evidence_pattern: re.Pattern[str] | None = None,
     require_confirmed: bool = False,
     has_confirmed: bool = True,
+    tbc_label: str = TBC,
 ) -> str:
-    """Return a grounded brief field value or 'To be confirmed'."""
+    """Return a grounded brief field value or localized 'To be confirmed'."""
     cleaned = (value or "").strip()
-    if not cleaned or cleaned.lower() == TBC.lower():
-        return TBC
+    if _is_tbc_value(cleaned):
+        return tbc_label
 
     if require_confirmed and not has_confirmed:
-        return TBC
+        return tbc_label
 
     if _contains_ungrounded_tech(cleaned, original_request_lower):
-        return TBC
+        return tbc_label
 
     if evidence_pattern is not None and not evidence_pattern.search(original_request_lower):
-        return TBC
+        return tbc_label
 
     return cleaned
 
@@ -147,9 +180,26 @@ def validate_and_normalize_draft(
     original_request: str,
     provider_name: str,
     is_mock: bool,
+    input_language: str = "auto",
+    output_language: str = "en",
+    project_type: str = "auto",
 ) -> AnalyzeResponse:
-    """Validate provider draft against strict grounding rules and assign backend IDs."""
+    """Validate provider draft against strict grounding rules, language rules, and templates."""
     request_lower = original_request.lower()
+    lang_info = detect_language(original_request, requested_input=input_language)
+    output_code, output_name = resolve_output_language(
+        output_language, str(lang_info["detected_language"])
+    )
+    tbc_label = get_tbc(output_code)
+    language_meta = LanguageMetadata(
+        input_language_requested=str(lang_info["input_language_requested"]),
+        detected_language=str(lang_info["detected_language"]),
+        detected_language_name=str(lang_info["detected_language_name"]),
+        is_mixed_language=bool(lang_info["is_mixed_language"]),
+        output_language=output_code,
+        output_language_name=output_name,
+        detection_method=str(lang_info["detection_method"]),
+    )
 
     # 1. Validate confirmed requirements: exact substring quote required, no vague terms
     confirmed_items: list[ConfirmedRequirement] = []
@@ -263,49 +313,58 @@ def validate_and_normalize_draft(
             request_lower,
             require_confirmed=True,
             has_confirmed=has_confirmed,
+            tbc_label=tbc_label,
         ),
         project_objectives=_sanitize_brief_field(
             raw_brief.project_objectives,
             request_lower,
             evidence_pattern=OBJECTIVE_EVIDENCE_PATTERN,
+            tbc_label=tbc_label,
         ),
         scope_of_work=_sanitize_brief_field(
             raw_brief.scope_of_work,
             request_lower,
             require_confirmed=True,
             has_confirmed=has_confirmed,
+            tbc_label=tbc_label,
         ),
         deliverables=_sanitize_brief_field(
             raw_brief.deliverables,
             request_lower,
             require_confirmed=True,
             has_confirmed=has_confirmed,
+            tbc_label=tbc_label,
         ),
         features=_sanitize_brief_field(
             raw_brief.features,
             request_lower,
             require_confirmed=True,
             has_confirmed=has_confirmed,
+            tbc_label=tbc_label,
         ),
         constraints=_sanitize_brief_field(
             raw_brief.constraints,
             request_lower,
             evidence_pattern=CONSTRAINT_EVIDENCE_PATTERN,
+            tbc_label=tbc_label,
         ),
         timeline=_sanitize_brief_field(
             raw_brief.timeline,
             request_lower,
             evidence_pattern=TIMELINE_EVIDENCE_PATTERN,
+            tbc_label=tbc_label,
         ),
         responsibilities=_sanitize_brief_field(
             raw_brief.responsibilities,
             request_lower,
             evidence_pattern=RESPONSIBILITY_EVIDENCE_PATTERN,
+            tbc_label=tbc_label,
         ),
         acceptance_criteria=_sanitize_brief_field(
             raw_brief.acceptance_criteria,
             request_lower,
             evidence_pattern=ACCEPTANCE_EVIDENCE_PATTERN,
+            tbc_label=tbc_label,
         ),
     )
 
@@ -361,6 +420,82 @@ def validate_and_normalize_draft(
             "passed backend evidence grounding verification. Unconfirmed items remain marked 'To be confirmed'."
         )
 
+    suggested_tpl, suggestion_reason = suggest_project_template(original_request)
+    selected_tpl = (
+        suggested_tpl
+        if project_type == "auto" or project_type not in TEMPLATE_DEFINITIONS
+        else project_type
+    )
+    tpl_def = TEMPLATE_DEFINITIONS[selected_tpl]
+
+    deadline_match = TIMELINE_EVIDENCE_PATTERN.search(original_request)
+    budget_match = CONSTRAINT_EVIDENCE_PATTERN.search(original_request)
+    fallback_fields = build_grounded_template_fields(
+        category=selected_tpl,
+        request_text=original_request,
+        confirmed=confirmed_items,
+        unclear=unclear_items,
+        explicit_deadline=original_request[deadline_match.start() : deadline_match.end()]
+        if deadline_match
+        else None,
+        explicit_budget=original_request[budget_match.start() : budget_match.end()]
+        if budget_match
+        else None,
+        open_questions_count=len(question_items),
+        tbc_label=tbc_label,
+    )
+    fallback_by_key = {f.key: f for f in fallback_fields}
+    draft_by_key = {f.key: f for f in draft.template_fields}
+
+    validated_template_fields: list[TemplateFieldResult] = []
+    for key, label in tpl_def["fields"]:  # type: ignore[misc]
+        draft_field = draft_by_key.get(key)
+        if draft_field is None:
+            validated_template_fields.append(fallback_by_key[key])
+            continue
+
+        fallback_field = fallback_by_key[key]
+        if draft_field.value == fallback_field.value and draft_field.status == fallback_field.status:
+            validated_template_fields.append(fallback_field)
+            continue
+
+        evidence_pat = None
+        if key == "timeline":
+            evidence_pat = TIMELINE_EVIDENCE_PATTERN
+        elif key == "budget":
+            evidence_pat = CONSTRAINT_EVIDENCE_PATTERN
+        elif key == "project_objective":
+            evidence_pat = OBJECTIVE_EVIDENCE_PATTERN
+
+        sanitized_val = _sanitize_brief_field(
+            draft_field.value,
+            request_lower,
+            evidence_pattern=evidence_pat,
+            tbc_label=tbc_label,
+        )
+        if _is_tbc_value(sanitized_val):
+            status = "To be confirmed"
+        elif draft_field.status in ("Confirmed", "Unclear", "To be confirmed"):
+            status = draft_field.status
+        else:
+            status = "Unclear"
+        validated_template_fields.append(
+            TemplateFieldResult(
+                key=key,
+                label=label,
+                value=sanitized_val,
+                status=status,
+            )
+        )
+
+    template_analysis = TemplateBriefResult(
+        selected_template=selected_tpl,
+        suggested_template=suggested_tpl,
+        suggestion_reason=suggestion_reason,
+        template_label=str(tpl_def["label"]),
+        fields=validated_template_fields,
+    )
+
     return AnalyzeResponse(
         original_request=original_request,
         analysis_mode=analysis_mode,
@@ -372,4 +507,6 @@ def validate_and_normalize_draft(
         project_brief=validated_brief,
         deliverables_checklist=checklist_items,
         client_questions=question_items,
+        language_metadata=language_meta,
+        template_analysis=template_analysis,
     )

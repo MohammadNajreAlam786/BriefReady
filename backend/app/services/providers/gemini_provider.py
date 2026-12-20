@@ -9,13 +9,17 @@ from google.genai import types
 from pydantic import ValidationError
 from app.core.config import Settings
 from app.core.logging import get_logger, log_event
-from app.schemas.analysis_draft import AnalysisDraft
+from app.schemas.analysis_draft import AnalysisDraft, ScopeCompareDraft
+from app.services.language_service import detect_language, resolve_output_language
+from app.services.template_registry import TEMPLATE_DEFINITIONS, suggest_project_template
 from app.services.providers.base import (
     BaseAnalysisProvider,
     ProviderConfigurationError,
     ProviderExecutionError,
     ProviderQuotaError,
     StructuredOutputParseError,
+    build_scope_system_prompt,
+    build_scope_user_prompt,
     build_system_prompt,
     build_user_prompt,
 )
@@ -106,17 +110,79 @@ class GeminiAnalysisProvider(BaseAnalysisProvider):
             fields.append(f"{loc}:{err_type}")
         return fields
 
-    async def generate_draft(self, request_text: str) -> AnalysisDraft:
+    async def generate_draft(
+        self,
+        request_text: str,
+        input_language: str = "auto",
+        output_language: str = "en",
+        project_type: str = "auto",
+    ) -> AnalysisDraft:
         """Call Gemini API asynchronously with Pydantic structured output."""
+        lang_info = detect_language(request_text, requested_input=input_language)
+        _, output_lang_name = resolve_output_language(
+            output_language, str(lang_info["detected_language"])
+        )
+        if project_type == "auto":
+            selected_category, _ = suggest_project_template(request_text)
+        else:
+            selected_category = (
+                project_type if project_type in TEMPLATE_DEFINITIONS else "website"
+            )
+        tpl = TEMPLATE_DEFINITIONS[selected_category]
+
+        system_instruction = build_system_prompt(
+            output_language_name=output_lang_name,
+            template_label=str(tpl["label"]),
+            template_fields=list(tpl["fields"]),  # type: ignore[arg-type]
+        )
+        return await self._call_gemini_structured(
+            schema_cls=AnalysisDraft,
+            system_instruction=system_instruction,
+            user_prompt=build_user_prompt(request_text),
+            request_length=len(request_text),
+        )
+
+    async def generate_scope_draft(
+        self,
+        original_request: str,
+        updated_request: str,
+        original_brief: dict[str, str] | None = None,
+        input_language: str = "auto",
+        output_language: str = "en",
+    ) -> ScopeCompareDraft:
+        """Call Gemini API asynchronously for grounded scope-change detection."""
+        lang_info = detect_language(updated_request, requested_input=input_language)
+        _, output_lang_name = resolve_output_language(
+            output_language, str(lang_info["detected_language"])
+        )
+        return await self._call_gemini_structured(
+            schema_cls=ScopeCompareDraft,
+            system_instruction=build_scope_system_prompt(output_lang_name),
+            user_prompt=build_scope_user_prompt(
+                original_request=original_request,
+                updated_request=updated_request,
+                original_brief=original_brief,
+            ),
+            request_length=len(original_request) + len(updated_request),
+        )
+
+    async def _call_gemini_structured(
+        self,
+        schema_cls: type[AnalysisDraft] | type[ScopeCompareDraft],
+        system_instruction: str,
+        user_prompt: str,
+        request_length: int,
+    ):
+        """Execute a structured JSON Gemini request and validate against `schema_cls`."""
         self.validate_config()
         client = self._get_client()
         started_at = time.perf_counter()
 
         config = types.GenerateContentConfig(
-            system_instruction=build_system_prompt(),
+            system_instruction=system_instruction,
             temperature=0,
             response_mime_type="application/json",
-            response_schema=AnalysisDraft,
+            response_schema=schema_cls,
         )
 
         log_event(
@@ -126,14 +192,14 @@ class GeminiAnalysisProvider(BaseAnalysisProvider):
             provider=self.provider_name,
             model=self.settings.gemini_model,
             timeout_seconds=self.settings.ai_timeout_seconds,
-            request_length=len(request_text),
+            request_length=request_length,
         )
 
         try:
             response = await asyncio.wait_for(
                 client.aio.models.generate_content(
                     model=self.settings.gemini_model,
-                    contents=build_user_prompt(request_text),
+                    contents=user_prompt,
                     config=config,
                 ),
                 timeout=self.settings.ai_timeout_seconds,
@@ -279,8 +345,8 @@ class GeminiAnalysisProvider(BaseAnalysisProvider):
             try:
                 draft = (
                     parsed
-                    if isinstance(parsed, AnalysisDraft)
-                    else AnalysisDraft.model_validate(parsed)
+                    if isinstance(parsed, schema_cls)
+                    else schema_cls.model_validate(parsed)
                 )
                 log_event(
                     logger,
@@ -323,7 +389,7 @@ class GeminiAnalysisProvider(BaseAnalysisProvider):
             )
 
         try:
-            draft = AnalysisDraft.model_validate_json(raw_text)
+            draft = schema_cls.model_validate_json(raw_text)
             log_event(
                 logger,
                 logging.INFO,

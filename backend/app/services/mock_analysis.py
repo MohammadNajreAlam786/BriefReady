@@ -1,10 +1,8 @@
-"""Temporary Stage 1 mock analysis service.
+"""Deterministic mock analysis engine supporting multilingual inputs and project templates.
 
 IMPORTANT:
-This module provides deterministic, clearly labelled mock responses for Stage 1
-frontend/backend integration testing. It does NOT call any LLM or external AI API.
-Every quotation in the output is extracted verbatim from the supplied request_text.
-Stage 2 will replace or extend this via the AnalysisService abstraction.
+Every quotation (`original_quote`, `original_wording`) is extracted verbatim
+from `request_text` without translation or rewriting.
 """
 
 import re
@@ -13,9 +11,22 @@ from app.schemas.response import (
     ChecklistItem,
     ClientQuestion,
     ConfirmedRequirement,
+    LanguageMetadata,
     MissingInformation,
     ProjectBrief,
+    TemplateBriefResult,
     UnclearRequirement,
+)
+from app.services.language_service import (
+    detect_language,
+    get_tbc,
+    get_text,
+    resolve_output_language,
+)
+from app.services.template_registry import (
+    TEMPLATE_DEFINITIONS,
+    build_grounded_template_fields,
+    suggest_project_template,
 )
 
 TBC = "To be confirmed"
@@ -33,22 +44,55 @@ def _find_exact_quote(text: str, patterns: list[str]) -> str | None:
 CONFIRMED_RULES: list[tuple[str, list[str], str]] = [
     (
         "Website development",
-        [r"\bwebsites?\b", r"\bweb\s*sites?\b", r"\blanding\s+pages?\b", r"\bweb\s*apps?\b"],
+        [
+            r"\bwebsites?\b",
+            r"\bweb\s*sites?\b",
+            r"\blanding\s+pages?\b",
+            r"\bweb\s*apps?\b",
+            r"वेबसाइट",
+            r"వెబ్[‌\u200c]?సైట్",
+            r"\bsitio\s+web\b",
+            r"\bpágina\s+web\b",
+            r"\bsite\s+web\b",
+        ],
         "The request explicitly mentions building a website.",
     ),
     (
         "Mobile application",
-        [r"\bmobile\s*apps?\b", r"\bmobile\s+applications?\b", r"\bios\s+app\b", r"\bandroid\s+app\b"],
+        [
+            r"\bmobile\s*apps?\b",
+            r"\bmobile\s+applications?\b",
+            r"\bios\s+app\b",
+            r"\bandroid\s+app\b",
+            r"मोबाइल\s*ऐप",
+            r"మొబైల్\s*యాప్",
+            r"\baplicación\s+móvil\b",
+            r"\bapplication\s+mobile\b",
+        ],
         "The request explicitly targets a mobile application.",
     ),
     (
         "Homepage",
-        [r"\bhome\s*page\b", r"\bhomepage\b"],
+        [
+            r"\bhome\s*page\b",
+            r"\bhomepage\b",
+            r"होम\s*पेज",
+            r"హోమ్\s*పేజీ",
+            r"\bpágina\s+de\s+inicio\b",
+            r"\bpage\s+d'accueil\b",
+        ],
         "A homepage is explicitly requested in the project scope.",
     ),
     (
         "Menu page",
-        [r"\bmenu\s*page\b", r"\b(?<!navigation\s)(?<!dropdown\s)menus?\b"],
+        [
+            r"\bmenu\s*page\b",
+            r"\b(?<!navigation\s)(?<!dropdown\s)menus?\b",
+            r"मेनू\s*पेज",
+            r"మెనూ\s*పేజీ",
+            r"\bpágina\s+de\s+menú\b",
+            r"\bpage\s+menu\b",
+        ],
         "A menu page or menu section is explicitly requested.",
     ),
     (
@@ -61,6 +105,12 @@ CONFIRMED_RULES: list[tuple[str, list[str], str]] = [
             r"\bclass\s+booking\b",
             r"\bbooking\s+system\b",
             r"\breservations?\b",
+            r"टेबल\s*बुकिंग",
+            r"ऑनलाइन\s*बुकिंग",
+            r"టేబుల్\s*బుకింగ్",
+            r"ఆన్‌లైన్\s*బుకింగ్",
+            r"\breservas?\s+en\s+línea\b",
+            r"\bréservation\s+en\s+ligne\b",
         ],
         "Online booking or reservation functionality is explicitly requested.",
     ),
@@ -70,42 +120,105 @@ CONFIRMED_RULES: list[tuple[str, list[str], str]] = [
             r"\bmobile\s+compatib(?:ility|le)\b",
             r"\bmobile[- ]friendly\b",
             r"\bresponsive(?:\s+design)?\b",
+            r"मोबाइल\s*कम्पैटिबल",
+            r"మొబైల్\s*అనుకూలత",
+            r"\bcompatible\s+con\s+móviles\b",
+            r"\bcompatible\s+mobile\b",
         ],
         "Mobile compatibility or responsive behavior is explicitly requested.",
     ),
     (
         "Contact form",
-        [r"\bcontact\s*forms?\b", r"\binquiry\s*forms?\b"],
+        [
+            r"\bcontact\s*forms?\b",
+            r"\binquiry\s*forms?\b",
+            r"संपर्क\s*फ़ॉर्म",
+            r"संपर्क\s*फॉर्म",
+            r"కాంటాక్ట్\s*ఫారమ్",
+            r"\bformulario\s+de\s+contacto\b",
+            r"\bformulaire\s+de\s+contact\b",
+        ],
         "A contact or inquiry form is explicitly requested.",
     ),
     (
         "E-commerce storefront",
-        [r"\be-?commerce\b", r"\bonline\s*stores?\b", r"\bshopping\s*carts?\b"],
+        [
+            r"\be-?commerce\b",
+            r"\bonline\s*stores?\b",
+            r"\bshopping\s*carts?\b",
+            r"ई-कॉमर्स",
+            r"ऑनलाइन\s*स्टोर",
+            r"ఆన్‌లైన్\s*స్టోర్",
+            r"\btienda\s+en\s+línea\b",
+            r"\bboutique\s+en\s+ligne\b",
+        ],
         "The request explicitly calls for e-commerce or online store functionality.",
     ),
     (
         "Product catalog",
-        [r"\bproduct\s*catalogs?\b"],
+        [
+            r"\bproduct\s*catalogs?\b",
+            r"प्रोडक्ट\s*कैटलॉग",
+            r"\bcatálogo\s+de\s+productos\b",
+            r"\bcatalogue\s+de\s+produits\b",
+        ],
         "A product catalog is explicitly requested.",
     ),
     (
         "Payment integration",
-        [r"\bpayments?\s*integration\b", r"\bpayment\s*gateways?\b", r"\bcheckout\b", r"\bstripe\b", r"\bpaypal\b"],
+        [
+            r"\bpayments?\s*integration\b",
+            r"\bpayment\s*gateways?\b",
+            r"\bcheckout\b",
+            r"\bstripe\b",
+            r"\bpaypal\b",
+            r"पेमेंट\s*इंटीग्रेशन",
+            r"చెల్లింపు\s*ఏకీకరణ",
+            r"\bpasarela\s+de\s+pago\b",
+            r"\bpaiement\s+en\s+ligne\b",
+        ],
         "Payment processing or checkout capability is explicitly requested.",
     ),
     (
         "User authentication",
-        [r"\buser\s+login\b", r"\blogin\b", r"\bsign\s*up\b", r"\bauthentication\b", r"\buser\s*accounts?\b"],
+        [
+            r"\buser\s+login\b",
+            r"\blogin\b",
+            r"\bsign\s*up\b",
+            r"\bauthentication\b",
+            r"\buser\s*accounts?\b",
+            r"लॉगिन",
+            r"లాగిన్",
+            r"\binicio\s+de\s+sesión\b",
+            r"\bconnexion\b",
+        ],
         "User account or authentication capability is explicitly requested.",
     ),
     (
         "Admin dashboard",
-        [r"\badmin\s*dashboards?\b", r"\badmin\s*panels?\b", r"\bdashboards?\b", r"\bcms\b"],
+        [
+            r"\badmin\s*dashboards?\b",
+            r"\badmin\s*panels?\b",
+            r"\bdashboards?\b",
+            r"\bcms\b",
+            r"एडमिन\s*डैशबोर्ड",
+            r"అడ్మిన్\s*డ్యాష్‌బోర్డ్",
+            r"\bpanel\s+de\s+administración\b",
+            r"\btableau\s+de\s+bord\b",
+        ],
         "An admin panel or dashboard is explicitly mentioned.",
     ),
     (
         "Push notifications",
-        [r"\bpush\s+notifications?\b", r"\bnotifications?\b", r"\bpush\s*alerts?\b"],
+        [
+            r"\bpush\s+notifications?\b",
+            r"\bnotifications?\b",
+            r"\bpush\s*alerts?\b",
+            r"नोटिफिकेशन",
+            r"నోటిఫికేషన్లు",
+            r"\bnotificaciones\b",
+            r"\bnotifications\b",
+        ],
         "Notification functionality is explicitly referenced.",
     ),
     (
@@ -128,33 +241,58 @@ CONFIRMED_RULES: list[tuple[str, list[str], str]] = [
         [r"\b(?:photo|image)\s+gallery\b", r"\bgallery\s*page\b", r"\bgallery\b"],
         "A visual gallery is explicitly requested.",
     ),
+    (
+        "AI/ML capability",
+        [
+            r"\bmachine\s*learning\b",
+            r"\bdeep\s*learning\b",
+            r"\bai\s*model\b",
+            r"\bml\s*model\b",
+            r"\bchatbot\b",
+            r"\bclassification\b",
+            r"\bprediction\b",
+            r"\brag\b",
+            r"\bnlp\b",
+        ],
+        "AI or machine learning capability is explicitly requested.",
+    ),
+    (
+        "Dataset / input data",
+        [r"\bdatasets?\b", r"\btraining\s*data\b"],
+        "Input data or dataset handling is explicitly mentioned.",
+    ),
+    (
+        "API integration",
+        [r"\brest\s+api\b", r"\bapi\s+integration\b", r"\bwebhooks?\b"],
+        "API or webhook integration is explicitly requested.",
+    ),
 ]
 
 
 UNCLEAR_RULES: list[tuple[str, list[str], str]] = [
     (
         "Modern design",
-        [r"\bmodern\b"],
+        [r"\bmodern\b", r"आधुनिक", r"ఆధునిక", r"\bmoderno\b", r"\bmoderne\b"],
         "'Modern' is subjective and could imply minimalist layout, animations, or specific UI patterns. Visual references are needed.",
     ),
     (
         "Attractive design",
-        [r"\battractive(?:\s+design)?\b"],
+        [r"\battractive(?:\s+design)?\b", r"आकर्षक", r"ఆకర్షణీయమైన", r"\batractivo\b", r"\battrayant\b"],
         "Aesthetic expectations are subjective and require concrete visual examples and style direction.",
     ),
     (
         "Subjective visual quality",
-        [r"\bclean\b", r"\bnice\b", r"\bsleek\b", r"\bprofessional\b"],
+        [r"\bclean\b", r"\bnice\b", r"\bsleek\b", r"\bprofessional\b", r"अच्छा", r"సుందరమైన", r"మంచి"],
         "Subjective visual adjectives must be translated into concrete layout and style expectations.",
     ),
     (
         "Unclear delivery timeline",
-        [r"\bquickly\b", r"\bfast\b", r"\basap\b", r"\bsoon\b", r"\burgent\b"],
+        [r"\bquickly\b", r"\bfast\b", r"\basap\b", r"\bsoon\b", r"\burgent\b", r"जल्दी", r"త్వరగా", r"\brápido\b", r"\brapide\b"],
         "Relative urgency does not specify a target launch date, milestone schedule, or delivery deadline.",
     ),
     (
         "Unspecified usability expectations",
-        [r"\buser-friendly\b", r"\bsimple\b", r"\beasy\s*to\s*use\b", r"\bintuitive\b"],
+        [r"\buser-friendly\b", r"\bsimple\b", r"\beasy\s*to\s*use\b", r"\bintuitive\b", r"\bfácil\s+de\s+usar\b"],
         "Usability expectations require concrete user flows, accessibility targets, and UX criteria.",
     ),
     (
@@ -165,9 +303,13 @@ UNCLEAR_RULES: list[tuple[str, list[str], str]] = [
 ]
 
 
-def _extract_confirmed_requirements(request_text: str) -> list[ConfirmedRequirement]:
+def _extract_confirmed_requirements(
+    request_text: str,
+    output_lang: str = "en",
+) -> list[ConfirmedRequirement]:
     """Extract all explicitly stated requirements with verbatim quotes."""
     confirmed: list[ConfirmedRequirement] = []
+    indicator = get_text(output_lang, "confirmed_indicator")
     for title, patterns, explanation in CONFIRMED_RULES:
         quote = _find_exact_quote(request_text, patterns)
         if quote:
@@ -177,7 +319,7 @@ def _extract_confirmed_requirements(request_text: str) -> list[ConfirmedRequirem
                     title=title,
                     explanation=explanation,
                     original_quote=quote,
-                    evidence_indicator="Exact phrase matched in request",
+                    evidence_indicator=indicator,
                 )
             )
     return confirmed
@@ -219,6 +361,7 @@ def _build_missing_information(
     confirmed: list[ConfirmedRequirement],
     explicit_deadline: str | None,
     explicit_budget: str | None,
+    output_lang: str = "en",
 ) -> list[MissingInformation]:
     """Identify essential missing decisions based on confirmed items and omissions."""
     missing: list[MissingInformation] = []
@@ -231,30 +374,30 @@ def _build_missing_information(
     if "Website development" in confirmed_titles and not has_page_count:
         missing.append(
             MissingInformation(
-                id=f"miss-{len(missing) + 1}",
-                missing_decision="Number of pages",
-                why_it_matters="Total page count and complete site structure determine design, content, and build scope.",
-                suggested_clarification="Which complete set of pages is required beyond what was mentioned?",
+                id="miss-tmp",
+                missing_decision=get_text(output_lang, "miss_pages"),
+                why_it_matters=get_text(output_lang, "miss_pages_why"),
+                suggested_clarification=get_text(output_lang, "miss_pages_q"),
             )
         )
 
     if not explicit_deadline:
         missing.append(
             MissingInformation(
-                id=f"miss-{len(missing) + 1}",
-                missing_decision="Exact deadline",
-                why_it_matters="A concrete target date is required to plan milestones and confirm feasibility.",
-                suggested_clarification="What is your target launch date or hard deadline?",
+                id="miss-tmp",
+                missing_decision=get_text(output_lang, "miss_deadline"),
+                why_it_matters=get_text(output_lang, "miss_deadline_why"),
+                suggested_clarification=get_text(output_lang, "miss_deadline_q"),
             )
         )
 
     if not explicit_budget:
         missing.append(
             MissingInformation(
-                id=f"miss-{len(missing) + 1}",
-                missing_decision="Budget and constraints",
-                why_it_matters="Budget and operational constraints determine feasible scope and third-party service options.",
-                suggested_clarification="Do you have a target budget range or specific technical constraints?",
+                id="miss-tmp",
+                missing_decision=get_text(output_lang, "miss_budget"),
+                why_it_matters=get_text(output_lang, "miss_budget_why"),
+                suggested_clarification=get_text(output_lang, "miss_budget_q"),
             )
         )
 
@@ -262,21 +405,15 @@ def _build_missing_information(
         [
             MissingInformation(
                 id="miss-tmp",
-                missing_decision="Content provider",
-                why_it_matters="Knowing who supplies copy, images, and branding prevents project bottlenecks.",
-                suggested_clarification="Will you provide all text, logos, and images, or is content creation needed?",
+                missing_decision=get_text(output_lang, "miss_content"),
+                why_it_matters=get_text(output_lang, "miss_content_why"),
+                suggested_clarification=get_text(output_lang, "miss_content_q"),
             ),
             MissingInformation(
                 id="miss-tmp",
-                missing_decision="Design references and UX expectations",
-                why_it_matters=(
-                    "Reference examples and UX expectations align visual style, layout "
-                    "structure, and user interaction flows before design work begins."
-                ),
-                suggested_clarification=(
-                    "Can you share 2-3 reference websites or products you like, along with "
-                    "any layout, navigation, or user experience expectations?"
-                ),
+                missing_decision=get_text(output_lang, "miss_design"),
+                why_it_matters=get_text(output_lang, "miss_design_why"),
+                suggested_clarification=get_text(output_lang, "miss_design_q"),
             ),
         ]
     )
@@ -285,9 +422,9 @@ def _build_missing_information(
         missing.append(
             MissingInformation(
                 id="miss-tmp",
-                missing_decision="Contact form fields",
-                why_it_matters="Form inputs, validation, spam protection, and submission destination define implementation scope.",
-                suggested_clarification="What fields should the contact form collect, and where should submissions be sent?",
+                missing_decision=get_text(output_lang, "miss_contact"),
+                why_it_matters=get_text(output_lang, "miss_contact_why"),
+                suggested_clarification=get_text(output_lang, "miss_contact_q"),
             )
         )
 
@@ -295,22 +432,21 @@ def _build_missing_information(
         missing.append(
             MissingInformation(
                 id="miss-tmp",
-                missing_decision="Booking workflow and rules",
-                why_it_matters="Booking rules such as time slots, capacity limits, confirmations, and cancellations shape system logic.",
-                suggested_clarification="How should booking availability, party sizes, and confirmation notifications work?",
+                missing_decision=get_text(output_lang, "miss_booking"),
+                why_it_matters=get_text(output_lang, "miss_booking_why"),
+                suggested_clarification=get_text(output_lang, "miss_booking_q"),
             )
         )
 
     missing.append(
         MissingInformation(
             id="miss-tmp",
-            missing_decision="Acceptance criteria",
-            why_it_matters="Clear completion criteria prevent scope ambiguity at final handoff.",
-            suggested_clarification="What must be verified for you to consider the project complete?",
+            missing_decision=get_text(output_lang, "miss_acceptance"),
+            why_it_matters=get_text(output_lang, "miss_acceptance_why"),
+            suggested_clarification=get_text(output_lang, "miss_acceptance_q"),
         )
     )
 
-    # Guard against accidental duplicate or overlapping missing-information categories
     deduped: list[MissingInformation] = []
     seen_keys: set[str] = set()
     for item in missing:
@@ -333,59 +469,64 @@ def _build_project_brief(
     confirmed: list[ConfirmedRequirement],
     explicit_deadline: str | None,
     explicit_budget: str | None,
+    output_lang: str = "en",
 ) -> ProjectBrief:
     """Construct an editable brief strictly grounded in extracted request facts."""
+    tbc_label = get_tbc(output_lang) if output_lang != "en" else TBC
+    mentioned_prefix = get_text(output_lang, "mentioned_prefix")
+
     if not confirmed:
         return ProjectBrief(
-            project_overview=TBC,
-            project_objectives=TBC,
-            scope_of_work=TBC,
-            deliverables=TBC,
-            features=TBC,
-            constraints=f"Mentioned in request: \"{explicit_budget}\"" if explicit_budget else TBC,
-            timeline=f"Mentioned in request: \"{explicit_deadline}\"" if explicit_deadline else TBC,
-            responsibilities=TBC,
-            acceptance_criteria=TBC,
+            project_overview=tbc_label,
+            project_objectives=tbc_label,
+            scope_of_work=tbc_label,
+            deliverables=tbc_label,
+            features=tbc_label,
+            constraints=f'{mentioned_prefix}"{explicit_budget}"' if explicit_budget else tbc_label,
+            timeline=f'{mentioned_prefix}"{explicit_deadline}"' if explicit_deadline else tbc_label,
+            responsibilities=tbc_label,
+            acceptance_criteria=tbc_label,
         )
 
     confirmed_titles = ", ".join(item.title for item in confirmed)
     features_lines = "\n".join(
-        f"- {item.title} (\"{item.original_quote}\")" for item in confirmed
+        f'- {item.title} ("{item.original_quote}")' for item in confirmed
     )
 
     return ProjectBrief(
-        project_overview=f"Project request covering: {confirmed_titles}.",
-        project_objectives=TBC,
+        project_overview=f"{get_text(output_lang, 'overview_prefix')}{confirmed_titles}.",
+        project_objectives=tbc_label,
         scope_of_work=(
-            f"Explicitly requested scope items: {confirmed_titles}. "
-            "Exact boundaries and unmentioned details remain to be confirmed."
+            f"{get_text(output_lang, 'scope_prefix')}{confirmed_titles}."
+            f"{get_text(output_lang, 'scope_suffix')}"
         ),
-        deliverables=f"{confirmed_titles} (exact deliverable format to be confirmed)",
+        deliverables=f"{confirmed_titles}{get_text(output_lang, 'deliverables_suffix')}",
         features=features_lines,
-        constraints=f"Mentioned in request: \"{explicit_budget}\"" if explicit_budget else TBC,
-        timeline=f"Mentioned in request: \"{explicit_deadline}\"" if explicit_deadline else TBC,
-        responsibilities=TBC,
-        acceptance_criteria=TBC,
+        constraints=f'{mentioned_prefix}"{explicit_budget}"' if explicit_budget else tbc_label,
+        timeline=f'{mentioned_prefix}"{explicit_deadline}"' if explicit_deadline else tbc_label,
+        responsibilities=tbc_label,
+        acceptance_criteria=tbc_label,
     )
 
 
 def _build_checklist_and_questions(
     confirmed: list[ConfirmedRequirement],
+    output_lang: str = "en",
 ) -> tuple[list[ChecklistItem], list[ClientQuestion]]:
     """Generate readiness checklist items and prioritized clarification questions."""
     confirmed_titles = {item.title for item in confirmed}
 
     checklist = [
-        ChecklistItem(id="chk-1", text="Confirm complete scope and final page/feature list", completed=False),
-        ChecklistItem(id="chk-2", text="Agree on target launch date and budget constraints", completed=False),
-        ChecklistItem(id="chk-3", text="Confirm content ownership and collect visual references", completed=False),
+        ChecklistItem(id="chk-1", text=get_text(output_lang, "chk_scope"), completed=False),
+        ChecklistItem(id="chk-2", text=get_text(output_lang, "chk_timeline"), completed=False),
+        ChecklistItem(id="chk-3", text=get_text(output_lang, "chk_content"), completed=False),
     ]
 
     if "Contact form" in confirmed_titles:
         checklist.append(
             ChecklistItem(
-                id=f"chk-{len(checklist) + 1}",
-                text="Define contact form fields and submission routing",
+                id="chk-tmp",
+                text=get_text(output_lang, "chk_contact"),
                 completed=False,
             )
         )
@@ -393,68 +534,43 @@ def _build_checklist_and_questions(
     if "Online table booking" in confirmed_titles:
         checklist.append(
             ChecklistItem(
-                id=f"chk-{len(checklist) + 1}",
-                text="Confirm online booking rules, availability slots, and notifications",
+                id="chk-tmp",
+                text=get_text(output_lang, "chk_booking"),
                 completed=False,
             )
         )
 
     checklist.append(
         ChecklistItem(
-            id=f"chk-{len(checklist) + 1}",
-            text="Document measurable acceptance criteria before build begins",
+            id="chk-tmp",
+            text=get_text(output_lang, "chk_acceptance"),
             completed=False,
         )
     )
 
+    for index, item in enumerate(checklist, start=1):
+        item.id = f"chk-{index}"
+
     questions = [
-        ClientQuestion(
-            id="q-1",
-            question="What is your target launch date or exact deadline?",
-            priority="High",
-        ),
-        ClientQuestion(
-            id="q-2",
-            question="Are there any additional pages or features needed beyond those mentioned in your request?",
-            priority="High",
-        ),
+        ClientQuestion(id="q-tmp", question=get_text(output_lang, "q_deadline"), priority="High"),
+        ClientQuestion(id="q-tmp", question=get_text(output_lang, "q_scope"), priority="High"),
     ]
 
     if "Contact form" in confirmed_titles:
         questions.append(
-            ClientQuestion(
-                id=f"q-{len(questions) + 1}",
-                question="What specific fields should the contact form include, and where should submissions be delivered?",
-                priority="High",
-            )
+            ClientQuestion(id="q-tmp", question=get_text(output_lang, "q_contact"), priority="High")
         )
 
     if "Online table booking" in confirmed_titles:
         questions.append(
-            ClientQuestion(
-                id=f"q-{len(questions) + 1}",
-                question="How should online table booking handle time slots, party sizes, capacity limits, and confirmations?",
-                priority="High",
-            )
+            ClientQuestion(id="q-tmp", question=get_text(output_lang, "q_booking"), priority="High")
         )
 
     questions.extend(
         [
-            ClientQuestion(
-                id="q-tmp",
-                question="Who will provide the written content, imagery, and any existing branding assets?",
-                priority="Medium",
-            ),
-            ClientQuestion(
-                id="q-tmp",
-                question="Could you share 2-3 reference examples that reflect the style you have in mind?",
-                priority="Medium",
-            ),
-            ClientQuestion(
-                id="q-tmp",
-                question="What are your acceptance criteria for considering the project complete?",
-                priority="Low",
-            ),
+            ClientQuestion(id="q-tmp", question=get_text(output_lang, "q_content"), priority="Medium"),
+            ClientQuestion(id="q-tmp", question=get_text(output_lang, "q_design"), priority="Medium"),
+            ClientQuestion(id="q-tmp", question=get_text(output_lang, "q_acceptance"), priority="Low"),
         ]
     )
 
@@ -464,9 +580,19 @@ def _build_checklist_and_questions(
     return checklist, questions
 
 
-def generate_mock_analysis(request_text: str) -> AnalyzeResponse:
-    """Generate a deterministic Stage 1 mock analysis grounded strictly in `request_text`."""
-    confirmed = _extract_confirmed_requirements(request_text)
+def generate_mock_analysis(
+    request_text: str,
+    input_language: str = "auto",
+    output_language: str = "en",
+    project_type: str = "auto",
+) -> AnalyzeResponse:
+    """Generate a deterministic mock analysis grounded strictly in `request_text`."""
+    lang_info = detect_language(request_text, requested_input=input_language)
+    resolved_output_code, resolved_output_name = resolve_output_language(
+        output_language, str(lang_info["detected_language"])
+    )
+
+    confirmed = _extract_confirmed_requirements(request_text, output_lang=resolved_output_code)
     unclear = _extract_unclear_requirements(request_text)
 
     explicit_deadline = _find_exact_quote(
@@ -475,12 +601,14 @@ def generate_mock_analysis(request_text: str) -> AnalyzeResponse:
             r"\b(?:by|before)\s+(?:jan(?:uary)?|feb(?:ruary)?|mar(?:ch)?|apr(?:il)?|may|jun(?:e)?|jul(?:y)?|aug(?:ust)?|sep(?:tember)?|oct(?:ober)?|nov(?:ember)?|dec(?:ember)?)\s+\d{1,2}\b",
             r"\bin\s+\d+\s+(?:days?|weeks?|months?)\b",
             r"\bdeadline\s*(?:is|:)\s*[^.,;]+",
+            r"\b\d+\s+(?:सप्ताह|हफ्ते|महीने|दिन)\b",
+            r"\b\d+\s+(?:వారాలు|రోజులు|నెలలు)\b",
         ],
     )
     explicit_budget = _find_exact_quote(
         request_text,
         [
-            r"\$\s?\d[\d,]*(?:\.\d{2})?",
+            r"[$₹€£]\s?\d[\d,]*(?:\.\d{2})?",
             r"\bbudget\s*(?:of|is|:)\s*[^.,;]+",
         ],
     )
@@ -490,13 +618,28 @@ def generate_mock_analysis(request_text: str) -> AnalyzeResponse:
         confirmed=confirmed,
         explicit_deadline=explicit_deadline,
         explicit_budget=explicit_budget,
+        output_lang=resolved_output_code,
     )
     brief = _build_project_brief(
         confirmed=confirmed,
         explicit_deadline=explicit_deadline,
         explicit_budget=explicit_budget,
+        output_lang=resolved_output_code,
     )
-    checklist, questions = _build_checklist_and_questions(confirmed)
+    checklist, questions = _build_checklist_and_questions(confirmed, output_lang=resolved_output_code)
+
+    suggested_tpl, suggestion_reason = suggest_project_template(request_text)
+    selected_tpl = suggested_tpl if project_type == "auto" else project_type
+    tpl_fields = build_grounded_template_fields(
+        category=selected_tpl,
+        request_text=request_text,
+        confirmed=confirmed,
+        unclear=unclear,
+        explicit_deadline=explicit_deadline,
+        explicit_budget=explicit_budget,
+        open_questions_count=len(questions),
+        tbc_label=get_tbc(resolved_output_code) if resolved_output_code != "en" else TBC,
+    )
 
     return AnalyzeResponse(
         original_request=request_text,
@@ -508,4 +651,20 @@ def generate_mock_analysis(request_text: str) -> AnalyzeResponse:
         project_brief=brief,
         deliverables_checklist=checklist,
         client_questions=questions,
+        language_metadata=LanguageMetadata(
+            input_language_requested=str(lang_info["input_language_requested"]),
+            detected_language=str(lang_info["detected_language"]),
+            detected_language_name=str(lang_info["detected_language_name"]),
+            is_mixed_language=bool(lang_info["is_mixed_language"]),
+            output_language=resolved_output_code,
+            output_language_name=resolved_output_name,
+            detection_method=str(lang_info["detection_method"]),
+        ),
+        template_analysis=TemplateBriefResult(
+            selected_template=selected_tpl,
+            suggested_template=suggested_tpl,
+            suggestion_reason=suggestion_reason,
+            template_label=str(TEMPLATE_DEFINITIONS[selected_tpl]["label"]),
+            fields=tpl_fields,
+        ),
     )

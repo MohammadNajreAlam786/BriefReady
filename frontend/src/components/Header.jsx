@@ -1,6 +1,9 @@
-import { RotateCcw, Wifi, WifiOff } from "lucide-react";
+import { FileText, GitCompareArrows, RotateCcw, Wifi, WifiOff } from "lucide-react";
 
 export default function Header({
+  activeTab = "analysis",
+  onSelectTab,
+  scopeHistoryCount = 0,
   hasResults,
   backendStatus,
   lastSavedAt,
@@ -29,8 +32,50 @@ export default function Header({
           aria-label="Workspace navigation"
           className="flex flex-wrap items-center gap-2 sm:gap-3"
         >
-          {hasResults && (
-            <div className="hidden items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 p-1 md:flex">
+          {/* Mode Switcher: Requirement Analysis vs Scope Change Detection */}
+          <div
+            role="tablist"
+            aria-label="Workspace tools"
+            className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-100 p-1"
+          >
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "analysis"}
+              onClick={() => onSelectTab?.("analysis")}
+              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold transition ${
+                activeTab === "analysis"
+                  ? "bg-white text-indigo-700 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <FileText className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Brief Analysis</span>
+            </button>
+
+            <button
+              type="button"
+              role="tab"
+              aria-selected={activeTab === "scope"}
+              onClick={() => onSelectTab?.("scope")}
+              className={`inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold transition ${
+                activeTab === "scope"
+                  ? "bg-white text-indigo-700 shadow-xs"
+                  : "text-slate-600 hover:text-slate-900"
+              }`}
+            >
+              <GitCompareArrows className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Scope Detection</span>
+              {scopeHistoryCount > 0 && (
+                <span className="rounded-full bg-indigo-100 px-1.5 py-0.5 text-[10px] font-bold text-indigo-700">
+                  {scopeHistoryCount}
+                </span>
+              )}
+            </button>
+          </div>
+
+          {activeTab === "analysis" && hasResults && (
+            <div className="hidden items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 p-1 lg:flex">
               <a
                 href="#summary-section"
                 className="rounded-md px-2.5 py-1 text-xs font-medium text-slate-600 transition hover:bg-white hover:text-slate-900"
@@ -83,7 +128,7 @@ export default function Header({
           </div>
 
           {lastSavedAt && (
-            <span className="hidden text-xs text-slate-400 lg:inline">
+            <span className="hidden text-xs text-slate-400 xl:inline">
               Draft saved {lastSavedAt}
             </span>
           )}

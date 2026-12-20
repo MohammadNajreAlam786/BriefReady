@@ -6,10 +6,13 @@ from app.schemas.analysis_draft import (
     ClientQuestionDraft,
     ConfirmedRequirementDraft,
     MissingInformationDraft,
+    ScopeCompareDraft,
+    TemplateFieldDraft,
     UnclearRequirementDraft,
 )
 from app.services.mock_analysis import generate_mock_analysis
 from app.services.providers.base import BaseAnalysisProvider
+from app.services.scope_service import generate_mock_scope_comparison
 
 
 class MockAnalysisProvider(BaseAnalysisProvider):
@@ -27,9 +30,27 @@ class MockAnalysisProvider(BaseAnalysisProvider):
     def validate_config(self) -> None:
         return None
 
-    async def generate_draft(self, request_text: str) -> AnalysisDraft:
-        """Generate an AnalysisDraft using the Stage 1 deterministic mock engine."""
-        mock_result = generate_mock_analysis(request_text)
+    async def generate_draft(
+        self,
+        request_text: str,
+        input_language: str = "auto",
+        output_language: str = "en",
+        project_type: str = "auto",
+    ) -> AnalysisDraft:
+        """Generate an AnalysisDraft using the deterministic mock engine."""
+        mock_result = generate_mock_analysis(
+            request_text,
+            input_language=input_language,
+            output_language=output_language,
+            project_type=project_type,
+        )
+        template_fields = []
+        if mock_result.template_analysis is not None:
+            template_fields = [
+                TemplateFieldDraft(key=item.key, value=item.value, status=item.status)
+                for item in mock_result.template_analysis.fields
+            ]
+
         return AnalysisDraft(
             confirmed_requirements=[
                 ConfirmedRequirementDraft(
@@ -64,4 +85,20 @@ class MockAnalysisProvider(BaseAnalysisProvider):
                 ClientQuestionDraft(question=item.question, priority=item.priority)
                 for item in mock_result.client_questions
             ],
+            template_fields=template_fields,
+        )
+
+    async def generate_scope_draft(
+        self,
+        original_request: str,
+        updated_request: str,
+        original_brief: dict[str, str] | None = None,
+        input_language: str = "auto",
+        output_language: str = "en",
+    ) -> ScopeCompareDraft:
+        """Generate a deterministic scope-change comparison draft."""
+        return generate_mock_scope_comparison(
+            original_request=original_request,
+            updated_request=updated_request,
+            original_brief=original_brief,
         )

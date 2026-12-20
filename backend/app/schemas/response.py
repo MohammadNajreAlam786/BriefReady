@@ -62,13 +62,66 @@ class ClientQuestion(BaseModel):
     priority: Literal["High", "Medium", "Low"]
 
 
+class LanguageMetadata(BaseModel):
+    """Detected and selected language metadata for multilingual analysis."""
+
+    input_language_requested: str
+    detected_language: str
+    detected_language_name: str
+    is_mixed_language: bool
+    output_language: str
+    output_language_name: str
+    detection_method: str
+
+
+class TemplateFieldResult(BaseModel):
+    """Single field within a project-specific brief template."""
+
+    key: str
+    label: str
+    value: str
+    status: Literal["Confirmed", "Unclear", "To be confirmed"]
+
+
+class TemplateBriefResult(BaseModel):
+    """Project-specific brief structure and template suggestion metadata."""
+
+    selected_template: str
+    suggested_template: str
+    suggestion_reason: str
+    template_label: str
+    fields: list[TemplateFieldResult]
+
+
+class TemplateFieldDefinition(BaseModel):
+    """Template field metadata returned by GET /api/templates."""
+
+    key: str
+    label: str
+
+
+class ProjectTemplateInfo(BaseModel):
+    """Template catalog item returned by GET /api/templates."""
+
+    id: str
+    label: str
+    description: str
+    fields: list[TemplateFieldDefinition]
+
+
+class TemplatesListResponse(BaseModel):
+    """Catalog of supported project brief templates."""
+
+    templates: list[ProjectTemplateInfo]
+
+
 class AnalyzeResponse(BaseModel):
     """Complete structured output returned by POST /api/analyze."""
 
     original_request: str
     analysis_mode: str = Field(
         default="mock_stage_1",
-        description="Identifies whether output came from Stage 1 mock service or Stage 2 LLM.",
+        description="Identifies whether output came from mock service or Gemini LLM.",
     )
     is_mock: bool = True
     disclaimer: str = (
@@ -81,6 +134,8 @@ class AnalyzeResponse(BaseModel):
     project_brief: ProjectBrief
     deliverables_checklist: list[ChecklistItem]
     client_questions: list[ClientQuestion]
+    language_metadata: LanguageMetadata | None = None
+    template_analysis: TemplateBriefResult | None = None
 
 
 class ProviderAvailability(BaseModel):
@@ -107,3 +162,79 @@ class HealthResponse(BaseModel):
     provider_configured: bool = True
     provider_status: str = "available"
     providers: dict[str, ProviderAvailability] = Field(default_factory=dict)
+
+
+class ScopeSummary(BaseModel):
+    """Summary counts and overall scope impact for scope comparison."""
+
+    added_count: int
+    modified_count: int
+    removed_count: int
+    uncertain_count: int
+    overall_impact: Literal["None", "Low", "Medium", "High"]
+
+
+class AddedRequirementChange(BaseModel):
+    """Requirement present in updated request but absent from original request."""
+
+    id: str
+    title: str
+    updated_text: str
+    reason: str
+    evidence_quote: str
+    priority: Literal["High", "Medium", "Low"]
+    status: Literal["Confirmed", "Uncertain"] = "Confirmed"
+
+
+class ModifiedRequirementChange(BaseModel):
+    """Requirement whose scope, functionality, priority, or details changed."""
+
+    id: str
+    title: str
+    original_text: str
+    updated_text: str
+    reason: str
+    original_evidence_quote: str
+    updated_evidence_quote: str
+    priority: Literal["High", "Medium", "Low"]
+    status: Literal["Confirmed", "Uncertain"] = "Confirmed"
+
+
+class RemovedRequirementChange(BaseModel):
+    """Requirement present in original request but removed in updated request."""
+
+    id: str
+    title: str
+    original_text: str
+    reason: str
+    evidence_quote: str
+    priority: Literal["High", "Medium", "Low"]
+    status: Literal["Confirmed", "Uncertain"] = "Confirmed"
+
+
+class UncertainScopeChange(BaseModel):
+    """Potential change where evidence is ambiguous or insufficient."""
+
+    id: str
+    description: str
+    original_evidence_quote: str
+    updated_evidence_quote: str
+    reason: str
+    priority: Literal["High", "Medium", "Low"]
+
+
+class ScopeCompareResponse(BaseModel):
+    """Complete structured output returned by POST /api/scope/compare."""
+
+    original_request: str
+    updated_request: str
+    analysis_mode: str
+    is_mock: bool
+    no_changes_detected: bool
+    message: str
+    language_metadata: LanguageMetadata
+    summary: ScopeSummary
+    added_requirements: list[AddedRequirementChange]
+    modified_requirements: list[ModifiedRequirementChange]
+    removed_requirements: list[RemovedRequirementChange]
+    uncertain_changes: list[UncertainScopeChange]

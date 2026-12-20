@@ -4,10 +4,17 @@ import {
   Bot,
   Eraser,
   FlaskConical,
+  Globe,
+  LayoutTemplate,
   Loader2,
   Sparkles,
 } from "lucide-react";
 import { MAX_REQUEST_LENGTH } from "../services/api";
+import {
+  INPUT_LANGUAGE_OPTIONS,
+  OUTPUT_LANGUAGE_OPTIONS,
+  PROJECT_TEMPLATE_OPTIONS,
+} from "../utils/formatters";
 import { PROVIDER_OPTIONS } from "../utils/providerSelection";
 
 export default function RequestInput({
@@ -21,6 +28,12 @@ export default function RequestInput({
   selectedProvider,
   onSelectProvider,
   geminiStatus,
+  inputLanguage = "auto",
+  onSelectInputLanguage,
+  outputLanguage = "en",
+  onSelectOutputLanguage,
+  projectType = "auto",
+  onSelectProjectType,
 }) {
   const charCount = requestText.length;
   const isOverLimit = charCount > MAX_REQUEST_LENGTH;
@@ -104,6 +117,78 @@ export default function RequestInput({
               <span>{validationError}</span>
             </div>
           )}
+        </div>
+
+        {/* Language Settings & Project Template Selector */}
+        <div className="grid gap-3 rounded-xl border border-slate-200 bg-slate-50/50 p-4 sm:grid-cols-3">
+          <div>
+            <label
+              htmlFor="input-language-select"
+              className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700"
+            >
+              <Globe className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
+              <span>Request Language</span>
+            </label>
+            <select
+              id="input-language-select"
+              value={inputLanguage}
+              disabled={isLoading}
+              onChange={(e) => onSelectInputLanguage?.(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-medium text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 disabled:opacity-60"
+            >
+              {INPUT_LANGUAGE_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="output-language-select"
+              className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700"
+            >
+              <Globe className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
+              <span>Brief Output Language</span>
+            </label>
+            <select
+              id="output-language-select"
+              value={outputLanguage}
+              disabled={isLoading}
+              onChange={(e) => onSelectOutputLanguage?.(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-medium text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 disabled:opacity-60"
+            >
+              {OUTPUT_LANGUAGE_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
+
+          <div>
+            <label
+              htmlFor="project-type-select"
+              className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-slate-700"
+            >
+              <LayoutTemplate className="h-3.5 w-3.5 text-indigo-600" aria-hidden="true" />
+              <span>Project Brief Template</span>
+            </label>
+            <select
+              id="project-type-select"
+              value={projectType}
+              disabled={isLoading}
+              onChange={(e) => onSelectProjectType?.(e.target.value)}
+              className="w-full rounded-lg border border-slate-300 bg-white px-2.5 py-2 text-xs font-medium text-slate-800 focus:border-indigo-500 focus:outline-none focus:ring-2 focus:ring-indigo-200 disabled:opacity-60"
+            >
+              {PROJECT_TEMPLATE_OPTIONS.map((opt) => (
+                <option key={opt.id} value={opt.id}>
+                  {opt.label}
+                </option>
+              ))}
+            </select>
+          </div>
         </div>
 
         {/* Provider Selector */}
